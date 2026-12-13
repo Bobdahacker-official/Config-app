@@ -6,6 +6,9 @@ import json
 import math
 import os
 import sys
+import workshop
+import runtime
+import re
 import urllib.request
 from urllib.parse import urlsplit
 
@@ -38,6 +41,8 @@ def download(path, url, digest):
 
 
 def install():
+    if not Path("server-icon.png").exists():
+        Path("server-icon.png").write_bytes(Path("dist/server-icon.png").read_bytes())
     download(
         Path("paper.jar"),
         f"https://fill-data.papermc.io/v1/objects/{paper}/paper-26.4-65.jar",
@@ -59,12 +64,13 @@ def install():
 
 if "--install" in sys.argv:
     install()
+    runtime.install_plugin()
     sys.exit()
 
 properties = Path("server.properties")
 if not properties.exists():
     properties.write_text(
-        """motd=\\u00a7aBambuMC  \\u00a7f|  Sky Foundry  \\u00a77+ Survival
+        """motd=\\u00a7aBambuMC  \\u00a7f|  Printer Works  \\u00a77+ Survival
 level-name=BambuMC
 level-seed=2604256
 online-mode=true
@@ -74,6 +80,36 @@ simulation-distance=4
 max-players=24
 """
     )
+
+
+def configure():
+    settings = properties.read_text().splitlines()
+    required = {
+        "motd": "§a§lBambuMC  §f•  Survival\\n§7P3C  /  H3C  /  A2L  /  P2S   §a/print",
+        "online-mode": "true",
+        "enable-rcon": "false",
+        "enable-query": "false",
+        "management-server-enabled": "false",
+        "rate-limit": "100",
+        "spawn-protection": "0",
+        "pause-when-empty-seconds": "-1",
+    }
+    settings = [line for line in settings if line.partition("=")[0] not in required]
+    settings.extend(f"{key}={value}" for key, value in required.items())
+    properties.write_text("\n".join(settings) + "\n")
+    world = Path("config/paper-world-defaults.yml")
+    world.parent.mkdir(exist_ok=True)
+    if world.exists():
+        text = world.read_text()
+        text = re.sub(
+            r"(  anti-xray:\n(?:    #.*\n)*    enabled:) false", r"\1 true", text
+        )
+    else:
+        text = "_version: 33\nanticheat:\n  anti-xray:\n    enabled: true\n    engine-mode: 1\n"
+    world.write_text(text)
+
+
+configure()
 if "--accept-eula" in sys.argv:
     Path("eula.txt").write_text("eula=true\n")
 
@@ -84,7 +120,7 @@ functions.mkdir(parents=True, exist_ok=True)
     json.dumps(
         {
             "pack": {
-                "description": "BambuMC Sky Foundry",
+                "description": "BambuMC Printer Works",
                 "min_format": 129,
                 "max_format": 129,
             }
@@ -292,6 +328,12 @@ disk(0, 3, -369, 10, "cyan_stained_glass")
 disk(0, 2, -369, 8, "water")
 disk(0, 3, -369, 8, "water")
 
+# Keep the original 63 ordinals so existing saves only receive the expansion.
+stages = list(tiles.items())
+assert len(stages) == 63
+tiles = {}
+workshop.build(box, dot, disk)
+stages.extend(tiles.items())
 # Resume the current tile after a restart. Release tickets after each build.
 write(
     "load",
@@ -300,10 +342,10 @@ write(
     ]
     + [
         f"execute if data storage bambu:state {{tile:{i}}} run schedule function bambu:start{i} 1t"
-        for i in range(len(tiles))
+        for i in range(len(stages))
     ],
 )
-for i, ((a, b), commands) in enumerate(tiles.items()):
+for i, ((a, b), commands) in enumerate(stages):
     x, z = a * 64, b * 64
     area = f"{x} {z} {x+63} {z+63}"
     write(f"start{i}", [f"forceload add {area}", f"schedule function bambu:wait{i} 5t"])
@@ -322,14 +364,23 @@ for i, ((a, b), commands) in enumerate(tiles.items()):
         f"forceload remove {area}",
         f"data modify storage bambu:state tile set value {i+1}",
     ]
-    if i + 1 < len(tiles):
+    if i + 1 < len(stages):
         finish.append(f"schedule function bambu:start{i+1} 1t")
     else:
-        finish += ["setworldspawn 0 224 -20", "say BambuMC Sky Foundry ready"]
+        finish += [
+            "setworldspawn 0 224 -20",
+            "scoreboard objectives add bambuBuilt dummy",
+            "scoreboard players set #map bambuBuilt 2",
+            "say BambuMC ready",
+        ]
     write(f"build{i}", commands + finish)
-print(f"Generated {len(tiles)} tiles, {sum(map(len,tiles.values()))} fills", flush=True)
+print(
+    f"Generated {len(stages)} tiles, {sum(len(commands) for _,commands in stages)} fills",
+    flush=True,
+)
 if "--generate" not in sys.argv:
     install()
+    runtime.install_plugin()
     options = ["-Xmx3G"]
     proxy = urlsplit(urllib.request.getproxies().get("https", ""))
     if proxy.scheme == "http" and proxy.hostname:

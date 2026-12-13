@@ -1,0 +1,19 @@
+name: BambuMC
+version: '2.0'
+main: mc.bambu.BambuMC
+api-version: '26.4'
+commands:
+  print:
+    description: Open the printer directory
+    aliases: [printers, workshop]
+  spawn:
+    description: Return to the print bed
+  survival:
+    description: Travel to the surface
+  rules:
+    description: Read the server rules
+  report:
+    description: Report a player to staff
+permissions:
+  bambu.staff:
+    default: op
