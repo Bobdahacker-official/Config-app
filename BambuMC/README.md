@@ -6,13 +6,56 @@
 
 [Browse all 28 world-viewer screenshots](gallery/README.md)
 
-**Java 26.4 · Survival · 24 players**
+**Java 26.4 · Survival · 100 configured slots**
 
 Spawn on the build plate beneath a brass nozzle. Look up for the four filament tubes, then follow a colour or open **/print visit**. The 13 destinations span 1,377 blocks east to west and 1,715 north to south. The workshops are protected. Run **/survival** to find a dry spot on the ground and build a home.
 
-## Σ OWNER · 4.2
+## Factory update 5.0
 
-[Download the existing-server upgrade](../BambuMC-4.2-Routes.zip). Stop Paper, extract into /minecraft/, replace plugins/BambuMC.jar, and start Paper. Look for BambuMC v4.2 and All workshops open.
+[Download the Paper upgrade](../BambuMC-5.0-Update.zip). Stop Paper. Extract in `/minecraft/` and replace **plugins/BambuMC.jar**. Start Paper again. Keep the BambuMC world and the existing plugin data folder. The upgrade imports print records on first launch. For a larger server set the player limit to 100 in the hosting panel, with view distance 6 and simulation distance 4 as starting values. Hosting capacity determines sustainable concurrency.
+
+### First session
+
+Open **/print** for the activity buttons or use **/maker** for clickable shortcuts. Start with **/daily** and **/factory**. Every account gets eight PLA spools. Try **/print benchy**, then buy your A1 upgrade for 500 coins. Each completed print grants 10 points. A stocked printer consumes one spool to earn coins. Empty printers can still practice. Use **/fixprinter** to see the calibration code, then enter it to collect scrap.
+
+Daily bundles reset at midnight UTC. The featured material and bonus both change between consecutive claims. A bundle includes 2–7 featured spools, two extra spools, coins and a bonus. Every seventh consecutive claim also unlocks paint.
+
+### Running a factory
+
+| Command | What it does |
+| --- | --- |
+| /factory | Claim a free A1 Mini or return to your plot |
+| /factory upgrade | Buy the next printer. The sequence is A1, P1S, P2S Combo, X1 Carbon, H2C, H3C and Sigma Edition |
+| /factory nozzle | Buy one of five speed upgrades |
+| /factory pet | Buy a maintenance robot for 300 coins or toggle it |
+| /factory auto | Starting at H2C, process one selected spool per minute while online for coins |
+| /factory paint | Cycle unlocked trims |
+| /factory visit Alex | Visit an online maker |
+| /factory sell 2000 | List an upgraded factory. Production pauses until purchase or /factory unlist |
+| /factory buy 12 | Buy plot 12 at its listed price. If you already have a starter workshop, it goes to the seller |
+| /prestige | Reach Sigma Edition and complete 25 prints this cycle. Use /prestige confirm to reset the printer and nozzle for permanent bonuses and paint |
+| /contract | From prestige 3, accept or review a 15-minute customer order worth 20,000 coins. Print the named preset directly for each copy |
+| /achievements 1 | Browse your rank, cycle progress and earned badges |
+
+The district has 512 plots in addition to the original eight shared print beds. A player can run one print at a time. Building and print recovery warm up chunks in small batches. The print scheduler rotates between jobs with a 6,000-voxel placement budget per pass.
+
+### Materials and trading
+
+Use **/filament** for recipes and stock. Craft in batches of four with **/filament craft PLA**, select a material with **/filament use PLA**, or buy up to 64 at once with **/filament buy PLA 10**. The printer falls back to PLA if your selection runs out. Each new material printed adds a miniature to your collection. **/filament recycle** turns two scraps into a spool. Seasonal crafting opens on Thursdays UTC.
+
+**/filament sell Silk 100** lists one spool. **/publish 100** or **/sellprint 100** sells repeat copies of your latest print. The designer receives the sale price. **/auction 100** opens an hour of bidding. Outbid players receive refunds. Offline earnings are credited on login.
+
+Browse **/market**, **/market page 2** or **/trending**. Use **/market buy 7** or **/market bid 7 200** for listing 7. Use **/market remove 7** for your own listing without bids. Purchased designs have separate library IDs. Use **/market library**, **/market claim 3** and **/print gift**. Claiming keeps an existing gift intact.
+
+### Exploring and competing
+
+**/print visit** points you along the route on arrival. Follow gold dust, floor lights and white half steps to the four stamps and the bamboo lookout. **/explore parkour** generates a new course each UTC day with a 500-coin finish. The blue floor resets a missed jump.
+
+**/explore mine** takes you to renewable copper and amethyst. Right-click to gather spools. **/explore lab** opens the pad puzzle. Count from west to east. Look for a hidden passage in the northwest. **/explore boss** takes you to the extruder. Tap its core while red and solve the pads for stronger hits.
+
+**/event** shows the next activity or instructions for the current one. Ten-minute events rotate every 30–50 active minutes. **/contest enter** enters your latest print. Use **/contest view 1** and **/contest vote 1** to view and vote on other makers' designs. The Monday UTC winner receives 50,000 coins and a display at spawn.
+
+## Σ OWNER
 
 ItzRedirecttt gets the owner menu by authenticated UUID. Use **/admin** for the controls and live printer row. Left-click a bay to visit, right-click to finish a submitted job, or shift-right-click to cancel and clear that bed. Resetting discards its print. Keep online authentication enabled.
 
@@ -38,7 +81,7 @@ On startup 4.2 opens the bamboo lookout landing, connects the A2L spiral, adds i
 
 ## Print a model
 
-Open **/print** to choose a model. The printer assigns you a free bay and switches you into a restricted Creative session. A gold nozzle traces the print from the bottom up, with particles and a sound as each pass completes. You return to Survival when the printer finishes. Eight bays run independently. A second request from the same player shows job status. A full farm declines new orders before payment.
+Open **/print** to choose a model. The printer assigns you a free bay and switches you into a restricted Creative session. A gold nozzle traces the print from the bottom up, with particles and a sound as each pass completes. You return to Survival when the printer finishes. Eight shared bays and personal factory beds run independently. A second request from the same player shows job status. A full farm declines new orders before payment.
 
 | Print | Price | Blocks |
 | --- | ---: | ---: |
@@ -55,7 +98,7 @@ Open **/print** to choose a model. The printer assigns you a free bay and switch
 - All paid and free player prints award **10 points** on completion. 0 points starts at 10 blocks per second at 20 TPS. Each 10 points adds another 10 blocks per second. At 100 points printing is instant. Ranks progress through Apprentice, Maker (20), Engineer (60) and Master (100).
 - **/wheel** gives a free spin every hour for 5–25 coins. **/coins** checks the EssentialsX wallet and print points. **/giftcoins Player 5** sends five coins through EssentialsX. TAB shows balance, rank, points and speed. Toggle its sidebar with **/sb**.
 - ItzRedirecttt has operator level 4, the Owner rank and free printing. **/instantprint** finishes the current job, submits an open design or starts a Benchy when idle. **/instantprint duck** starts a specific model. Access uses the Mojang UUID.
-- Run **printdemo** from the server console to see the four presets print at once on an idle farm. Demo jobs award no points. Player jobs are saved in plugins/BambuMC/prints.yml and rebuild from the first layer after restart.
+- Run **printdemo** from the server console to see the four presets print at once on an idle farm. Demo jobs award no points. Player jobs are saved per player in plugins/BambuMC/makers/ and rebuild from the first layer after restart.
 
 ## Server list
 
@@ -97,7 +140,7 @@ Use a full JDK 25 (java and javac) and Python 3.10+ with at least 5 GiB availabl
 python3 bambu.py --accept-eula
 ```
 
-The launcher checks SHA-256 digests for Paper 26.4 build 65, the Mojang server, BambuMC 4.1, ViaVersion 5.13.0, ViaBackwards 5.13.0 and ViaRewind 4.2.1. A fresh checkout builds all 183 stages on first launch. Earlier saves resume from stage 63, 131 or 165. The launcher replaces the previous bundled spool icon and preserves custom icons. Players enter once the console prints **All workshops open**.
+The launcher checks SHA-256 digests for Paper 26.4 build 65, the Mojang server, BambuMC 5.0, ViaVersion 5.13.0, ViaBackwards 5.13.0 and ViaRewind 4.2.1. A fresh checkout builds all 183 stages on first launch. Earlier saves resume from stage 63, 131 or 165. The launcher replaces the previous bundled spool icon and preserves custom icons. Players enter once the console prints **All workshops open**.
 
 For a public host, direct the server hostname to the host and allow inbound TCP 25565. Use the host console for administration. Run **stop** to save, then restart with `python3 bambu.py`. Player limits, view distance and simulation distance live in server.properties. The launcher manages the MOTD, online authentication, packet rate limit, remote management settings and Paper Anti-Xray. The plugin handles workshop protection, leaving survival buildable outside the elevated routes.
 

@@ -84,9 +84,9 @@ level-name=BambuMC
 level-seed=2604256
 online-mode=true
 spawn-protection=40
-view-distance=7
+view-distance=6
 simulation-distance=4
-max-players=24
+max-players=100
 """
     )
 

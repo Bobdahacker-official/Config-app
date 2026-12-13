@@ -32,13 +32,14 @@ def compile_plugin():
                 "Models.java",
                 "PrintShop.java",
                 "OwnerPanel.java",
-                "RouteRepair.java",
+                "RouteRepair.java","Guides.java","Tycoon.java","District.java","Records.java",
             ],
             check=True,
         )
         draft = target.with_suffix(".tmp")
         with ZipFile(draft, "w", ZIP_DEFLATED) as plugin:
             plugin.write("plugin.yml")
+            plugin.write("routes.txt")
             for source in classes.rglob("*.class"):
                 plugin.write(source, source.relative_to(classes))
         draft.replace(target)
@@ -49,7 +50,7 @@ def install_plugin():
     import shutil
 
     source = Path("dist/BambuMC.jar")
-    digest = "66fe41cdf90b8e5b2ab1729bde7a0a4641b0a2d7bc3ee728452c1465d71eeac3"
+    digest = "7e0366bbe1a1272c3b0c962cb7bd2f2806302505914e2f587df44e3df35cfe4e"
     if hashlib.sha256(source.read_bytes()).hexdigest() != digest:
         raise ValueError("BambuMC.jar checksum mismatch")
     draft = Path("plugins/BambuMC.tmp")

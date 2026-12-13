@@ -49,6 +49,7 @@ public final class BambuMC extends JavaPlugin implements Listener {
     private boolean ready;
     private PrintShop shop;
     private OwnerPanel panel;
+    private Guides guides;
     @Override public void onDisable() { if(shop!=null) shop.shutdown(); }
 
     @Override public void onEnable() {
@@ -63,6 +64,7 @@ public final class BambuMC extends JavaPlugin implements Listener {
                 ready = objective != null && objective.getScore("#map").getScore()==5;
                 if (ready) {
                     new RouteRepair(world).apply(this);
+                    guides=new Guides(this,world);
                     shop.start();
                     getLogger().info("All workshops open");
                 }
@@ -76,7 +78,7 @@ public final class BambuMC extends JavaPlugin implements Listener {
         int x=Math.abs(l.getBlockX()), z=Math.abs(l.getBlockZ());
         boolean promenade = x<=180 && l.getZ()>=-1032 && l.getZ()<=-673;
         boolean farm=x>=185 && x<=328 && l.getZ()>=12 && l.getZ()<218;
-        return farm || promenade || (Math.max(x,z)<=690 && Math.min(x,z)<=92);
+        return District.contains(l) || farm || promenade || (Math.max(x,z)<=690 && Math.min(x,z)<=92);
     }
 
     private void hub(Player player) {
@@ -91,10 +93,11 @@ public final class BambuMC extends JavaPlugin implements Listener {
     private void checkCourse(Player p) {
         Location l=p.getLocation();
         if (!inside(l) || p.getGameMode()!=GameMode.SURVIVAL) return;
-        if (l.getY()<218 && p.getVelocity().getY()<0) {
+        if (l.getY()<218 && !(Math.abs(l.getX())<=17 && l.getZ()>=787 && l.getZ()<=824) && p.getVelocity().getY()<0) {
             hub(p);
             return;
         }
+        guides.guide(p);
         int bits=progress(p);
         for (int i=0;i<4;i++) {
             Stop s=stops[i];
@@ -148,7 +151,9 @@ public final class BambuMC extends JavaPlugin implements Listener {
             if (!canTravel(p)) return;
             if (slot==33) { surface(p,8); return; }
             Stop s=stops[slots.indexOf(slot)];
-            p.teleportAsync(new Location(world,s.x+.5,224,s.z+.5,s.z==567?0:180,0));
+            Location destination=new Location(world,s.x+.5,224,s.z+.5,s.z==567?0:180,0);
+            guides.start(p,slots.indexOf(slot),destination);
+            p.teleportAsync(destination);
             p.sendMessage("§a"+s.name+" §f"+s.task);
         });
     }
@@ -160,6 +165,7 @@ public final class BambuMC extends JavaPlugin implements Listener {
         menus.remove(e.getPlayer().getUniqueId(),e.getInventory());
     }
     @EventHandler public void quit(PlayerQuitEvent e) {
+        if(guides!=null)guides.forget(e.getPlayer());
         selections.remove(e.getPlayer().getUniqueId());
         travel.remove(e.getPlayer().getUniqueId());
     }
@@ -236,6 +242,7 @@ public final class BambuMC extends JavaPlugin implements Listener {
             return true;
         }
         switch(cmd.getName()) {
+            case "maker","factory","prestige","daily","filament","contract","fixprinter","publish","sellprint","auction","market","trending","contest","explore","event","achievements" -> shop.tycoon.command(p,cmd.getName(),args);
             case "admin","sigma","disco","freeze","megaprint","rainbowprint","printall","givepoints","repairprinter","cancelprint","raincoins","flex" -> panel.run(p,cmd.getName(),args);
             case "ams" -> {
                 int one=args.length==2?filaments.indexOf(args[0].toLowerCase(Locale.ROOT)):-1;
@@ -267,7 +274,7 @@ public final class BambuMC extends JavaPlugin implements Listener {
         Player p=e.getPlayer();
         if(!ready) { p.kick(Component.text("BambuMC is building the workshops. Rejoin shortly.")); return; }
         if (!p.hasPlayedBefore()) hub(p);
-        p.sendMessage("§aBambuMC §f• /print for models • /print visit for challenges • /survival to build • /rules");
+        p.sendMessage("§aBambuMC §f• /factory to start • /daily for supplies • /print visit for trails");
     }
 
     @EventHandler public void interact(PlayerInteractEvent e) {

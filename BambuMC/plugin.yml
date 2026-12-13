@@ -1,9 +1,41 @@
 name: BambuMC
-version: '4.2'
+version: '5.0'
 main: mc.bambu.BambuMC
 api-version: '26.4'
 depend: [Essentials, Vault, TAB]
 commands:
+  maker:
+    description: BambuMC maker
+  factory:
+    description: BambuMC factory
+  prestige:
+    description: BambuMC prestige
+  daily:
+    description: BambuMC daily
+  filament:
+    description: BambuMC filament
+  contract:
+    description: BambuMC contract
+  fixprinter:
+    description: BambuMC fixprinter
+  publish:
+    description: BambuMC publish
+  sellprint:
+    description: BambuMC sellprint
+  auction:
+    description: BambuMC auction
+  market:
+    description: BambuMC market
+  trending:
+    description: BambuMC trending
+  contest:
+    description: BambuMC contest
+  explore:
+    description: BambuMC explore
+  event:
+    description: BambuMC event
+  achievements:
+    description: BambuMC achievements
   admin:
     description: Owner control • admin
   sigma:
