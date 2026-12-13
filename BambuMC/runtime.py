@@ -32,6 +32,7 @@ def compile_plugin():
                 "Models.java",
                 "PrintShop.java",
                 "OwnerPanel.java",
+                "RouteRepair.java",
             ],
             check=True,
         )
@@ -48,7 +49,7 @@ def install_plugin():
     import shutil
 
     source = Path("dist/BambuMC.jar")
-    digest = "8558ec3128cc28faad29626a18342169f94f8efeabfbd64390e61136d4b3b7bf"
+    digest = "66fe41cdf90b8e5b2ab1729bde7a0a4641b0a2d7bc3ee728452c1465d71eeac3"
     if hashlib.sha256(source.read_bytes()).hexdigest() != digest:
         raise ValueError("BambuMC.jar checksum mismatch")
     draft = Path("plugins/BambuMC.tmp")

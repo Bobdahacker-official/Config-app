@@ -10,9 +10,9 @@
 
 Spawn on the build plate beneath a brass nozzle. Look up for the four filament tubes, then follow a colour or open **/print visit**. The 13 destinations span 1,377 blocks east to west and 1,715 north to south. The workshops are protected. Run **/survival** to find a dry spot on the ground and build a home.
 
-## Σ OWNER · 4.1
+## Σ OWNER · 4.2
 
-[Download the existing-server upgrade](../BambuMC-4.1-Owner-Update.zip). Stop Paper, extract into /minecraft/, replace plugins/BambuMC.jar, and start Paper. Look for BambuMC v4.1 and All workshops open.
+[Download the existing-server upgrade](../BambuMC-4.2-Routes.zip). Stop Paper, extract into /minecraft/, replace plugins/BambuMC.jar, and start Paper. Look for BambuMC v4.2 and All workshops open.
 
 ItzRedirecttt gets the owner menu by authenticated UUID. Use **/admin** for the controls and live printer row. Left-click a bay to visit, right-click to finish a submitted job, or shift-right-click to cancel and clear that bed. Resetting discards its print. Keep online authentication enabled.
 
@@ -31,6 +31,10 @@ ItzRedirecttt gets the owner menu by authenticated UUID. Use **/admin** for the 
 | /fly, /speed, /vanish, /god, /nick, /broadcast | Existing EssentialsX operator commands |
 
 The owner can build inside protected areas, gets the first TAB group and wears a particle crown. TAB displays ∞. The wallet tops up to 10 million once per second and owner coin gifts are issued directly. Mega prints replace the previous mega model. The owner can scale custom designs through /megaprint again after completing one.
+
+## Route repairs
+
+On startup 4.2 opens the bamboo lookout landing, connects the A2L spiral, adds intermediate steps to the orange and purple docks and lights the fan finish. The repair runs once per world.
 
 ## Print a model
 

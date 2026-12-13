@@ -61,7 +61,11 @@ public final class BambuMC extends JavaPlugin implements Listener {
             if (!ready) {
                 var objective = Bukkit.getScoreboardManager().getMainScoreboard().getObjective("bambuBuilt");
                 ready = objective != null && objective.getScore("#map").getScore()==5;
-                if (ready) {shop.start(); getLogger().info("All workshops open");}
+                if (ready) {
+                    new RouteRepair(world).apply(this);
+                    shop.start();
+                    getLogger().info("All workshops open");
+                }
             }
             if (ready) for (Player player : world.getPlayers()) checkCourse(player);
         }, 1L, 5L);
