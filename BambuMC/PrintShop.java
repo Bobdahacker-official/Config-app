@@ -60,13 +60,15 @@ final class PrintShop implements Listener {
         } catch(Exception error) {throw new IllegalStateException(error);}
         var tab=TabAPI.getInstance().getPlaceholderManager();
         tab.registerPlayerPlaceholder("%bm_rank%",500,p->rank(p.getUniqueId()));
-        tab.registerPlayerPlaceholder("%bm_coins%",500,p->balances.getOrDefault(p.getUniqueId(),"0"));
+        tab.registerPlayerPlaceholder("%bm_coins%",500,p->OWNER.equals(p.getUniqueId())?"∞":balances.getOrDefault(p.getUniqueId(),"0"));
         tab.registerPlayerPlaceholder("%bm_points%",500,p->String.valueOf(score(p.getUniqueId())));
         tab.registerPlayerPlaceholder("%bm_speed%",500,p->speed(p.getUniqueId()));
         Bukkit.getPluginManager().registerEvents(this,plugin);
         Bukkit.getScheduler().runTaskTimer(plugin,this::tick,1,2);
         Bukkit.getScheduler().runTaskTimer(plugin,()->{
             for(Player p:Bukkit.getOnlinePlayers()) {
+                if(OwnerPanel.owner(p) && economy.getBalance(p)<10000000)
+                    economy.depositPlayer(p,10000000-economy.getBalance(p));
                 balances.put(p.getUniqueId(),String.format(Locale.ROOT,"%.2f",economy.getBalance(p)));
                 points.put(p.getUniqueId(),ledger.getInt(p.getUniqueId()+".points"));
             }
@@ -83,7 +85,7 @@ final class PrintShop implements Listener {
     }
     private int score(UUID id) {return points.getOrDefault(id,0);}
     private String rank(UUID id) {
-        if(OWNER.equals(id)) return "Owner";
+        if(OWNER.equals(id)) return "Σ OWNER";
         int n=score(id);
         return n>=100?"Master":n>=60?"Engineer":n>=20?"Maker":"Apprentice";
     }
@@ -100,7 +102,7 @@ final class PrintShop implements Listener {
         List<Voxel> plan;
         int cursor,ink;
         long lastEdit=System.currentTimeMillis();
-        boolean instant;
+        boolean instant,rainbow;
         Block head;
 
         Job(UUID id,int bay,String model,List<Voxel> plan,boolean demo) {
@@ -148,7 +150,7 @@ final class PrintShop implements Listener {
                 return;
             }
             if(head!=null) head.setType(Material.AIR,false);
-            int count=instant||score(id)>=100?plan.size():1+score(id)/10;
+            int count=instant||!rainbow && score(id)>=100?plan.size():rainbow?4:1+score(id)/10;
             int end=Math.min(plan.size(),cursor+count);
             while(cursor<end) {
                 Voxel v=plan.get(cursor++);
@@ -196,6 +198,7 @@ final class PrintShop implements Listener {
             String key=job.id+".points";
             int total=ledger.getInt(key)+10;
             ledger.set(key,total);
+            ledger.set(job.id+".completed",ledger.getInt(job.id+".completed")+1);
             ledger.set(job.id+".last",job.plan.stream().map(Voxel::encode).toList());
             ledger.set(job.id+".job",null);
             save();
@@ -297,17 +300,18 @@ final class PrintShop implements Listener {
             world.getBlockAt(256+x,235+y,206).setType(wheelColors.get(Math.floorMod(segment+offset,8)),false);
         }
     }
-    private void wheel(Player p) {
+    private void wheel(Player p) {wheel(p,false);}
+    private void wheel(Player p,boolean jackpot) {
         String key=p.getUniqueId()+".spin";
         long now=System.currentTimeMillis();
         long seconds=(ledger.getLong(key)-now+999)/1000;
-        if(seconds>0) {p.sendMessage("Next free spin in "+seconds+"s.");return;}
+        if(!OwnerPanel.owner(p) && seconds>0) {p.sendMessage("Next free spin in "+seconds+"s.");return;}
         if(spinning) {p.sendMessage("The wheel is turning. Try again in a moment.");return;}
         if(!p.teleport(new Location(world,256.5,224,190.5,0,-28))) return;
         spinning=true;
-        int prize=ThreadLocalRandom.current().nextInt(8);
-        int coins=awards[prize];
-        ledger.set(key,now+3600000);
+        int prize=jackpot?6:ThreadLocalRandom.current().nextInt(8);
+        int coins=jackpot?10000:awards[prize];
+        ledger.set(key,OwnerPanel.owner(p)?null:now+3600000);
         save();
         if(!economy.depositPlayer(p,coins).transactionSuccess()) {
             ledger.set(key,null);
@@ -336,6 +340,13 @@ final class PrintShop implements Listener {
         Player recipient=Bukkit.getPlayerExact(args[0]);
         if(recipient==null || recipient.equals(p)) {p.sendMessage("Choose another online player.");return;}
         BigDecimal amount=new BigDecimal(args[1]);
+        if(OwnerPanel.owner(p)) {
+            if(economy.depositPlayer(recipient,amount.doubleValue()).transactionSuccess()) {
+                recipient.sendMessage("Owner gifted you "+amount+" coins.");
+                p.sendMessage("Sent "+amount+" coins.");
+            } else p.sendMessage("Gift declined.");
+            return;
+        }
         if(!economy.has(p,amount.doubleValue())) {p.sendMessage("Insufficient coins.");return;}
         try {
             essentials.getUser(p).payUser(essentials.getUser(recipient),amount);
@@ -372,7 +383,8 @@ final class PrintShop implements Listener {
         String arg=args.length==0?"":args[0].toLowerCase(Locale.ROOT);
         if(command.equals("instantprint")) {
             if(!OWNER.equals(id)) {p.sendMessage("Earn 100 points for automatic instant prints.");return;}
-            if(job==null) begin(p,arg.isEmpty()?"benchy":arg,true);
+            if(arg.matches("[1-8]")) controlBay(p,Integer.parseInt(arg)-1,"finish");
+            else if(job==null) begin(p,arg.isEmpty()?"benchy":arg,true);
             else {
                 job.instant=true;
                 if(job.plan==null) submit(p,job);
@@ -391,7 +403,7 @@ final class PrintShop implements Listener {
             return;
         }
         switch(command) {
-            case "wheel" -> wheel(p);
+            case "wheel" -> wheel(p,OwnerPanel.owner(p) && arg.equals("jackpot"));
             case "giftcoins" -> gift(p,args);
             case "giftprint" -> {
                 var last=ledger.getStringList(id+".last");
@@ -456,21 +468,21 @@ final class PrintShop implements Listener {
     @EventHandler public void entity(PlayerInteractEntityEvent e) {if(busy(e.getPlayer())) e.setCancelled(true);}
     @EventHandler public void attack(EntityDamageByEntityEvent e) {if(e.getDamager() instanceof Player p && busy(p)) e.setCancelled(true);}
     @EventHandler public void restrict(PlayerCommandPreprocessEvent e) {
-        if(busy(e.getPlayer()) && !Set.of("/print","/ink","/instantprint","/coins").contains(e.getMessage().split(" ")[0].toLowerCase(Locale.ROOT))) {
+        if(!OwnerPanel.owner(e.getPlayer()) && busy(e.getPlayer()) && !Set.of("/print","/ink","/instantprint","/coins").contains(e.getMessage().split(" ")[0].toLowerCase(Locale.ROOT))) {
             e.setCancelled(true);
             e.getPlayer().sendMessage("Finish the print first. Use /print cancel to exit an editor.");
         }
     }
     @EventHandler public void teleport(PlayerTeleportEvent e) {
         Job job=active.get(e.getPlayer().getUniqueId());
-        if(job==null || e.getPlayer().getGameMode()!=GameMode.CREATIVE) return;
+        if(OwnerPanel.owner(e.getPlayer()) || job==null || e.getPlayer().getGameMode()!=GameMode.CREATIVE) return;
         Location target=e.getTo();
         if(target.getWorld()!=world || Math.abs(target.getX()-job.x-.5)>11 ||
             target.getZ()<job.z-10 || target.getZ()>job.z+15 || target.getY()<224 || target.getY()>247) e.setCancelled(true);
     }
     @EventHandler public void move(PlayerMoveEvent e) {
         Job job=active.get(e.getPlayer().getUniqueId());
-        if(job==null || e instanceof PlayerTeleportEvent || e.getPlayer().getGameMode()!=GameMode.CREATIVE) return;
+        if(OwnerPanel.owner(e.getPlayer()) || job==null || e instanceof PlayerTeleportEvent || e.getPlayer().getGameMode()!=GameMode.CREATIVE) return;
         Location l=e.getTo();
         if(l.getWorld()!=world||Math.abs(l.getX()-job.x-.5)>11 || l.getZ()<job.z-10 || l.getZ()>job.z+15 || l.getY()>247 || l.getY()<224
                 || (job.plan!=null && l.getZ()<job.z+10)) e.setCancelled(true);
@@ -479,7 +491,7 @@ final class PrintShop implements Listener {
         Player p=e.getPlayer();
         Job job=active.get(p.getUniqueId());
         Block b=e.getClickedBlock();
-        if(job==null) {
+        if(job==null || OwnerPanel.owner(p) && job.plan!=null) {
             if(started && b!=null && b.getWorld()==world && b.getX()==256 && ((b.getZ()==205 && b.getY()==235) || (b.getZ()==201 && b.getY()==225)) &&
                     e.getAction()==Action.RIGHT_CLICK_BLOCK && e.getHand()==EquipmentSlot.HAND) {e.setCancelled(true);wheel(p);}
             return;
@@ -500,5 +512,147 @@ final class PrintShop implements Listener {
         Player p=e.getPlayer();
         restore(p);
         points.put(p.getUniqueId(),ledger.getInt(p.getUniqueId()+".points"));
+    }
+    private Job bayJob(int bay) {
+        return active.values().stream().filter(j->j.bay==bay).findFirst().orElse(null);
+    }
+    UUID bayOwner(int bay) {
+        Job job=bayJob(bay);
+        return job==null?null:job.id;
+    }
+    String bayTitle(int bay) {
+        Job j=bayJob(bay);
+        return "Bay "+(bay+1)+" • "+(j==null?"Idle":j.model+" • "+(j.demo?"Show":Bukkit.getOfflinePlayer(j.id).getName()));
+    }
+    void controlBay(Player p,int bay,String action) {
+        if(!OwnerPanel.owner(p) || bay<0 || bay>=8) return;
+        Job j=bayJob(bay);
+        if(action.equals("visit")) {
+            p.teleport(new Location(world,208.5+32*(bay%4),225,149.5+48*(bay/4),180,-12));
+        } else if(action.equals("finish")) {
+            if(j==null || j.plan==null) {p.sendMessage("No submitted print here.");return;}
+            j.instant=true;
+        } else {
+            if(j==null) {
+                Job idle=new Job(UUID.randomUUID(),bay,"reset",List.of(),true);
+                idle.clear();
+                release(idle);
+            } else {
+                ledger.set(j.id+".job",null);
+                save();
+                cancel(j);
+            }
+            p.sendMessage("Bay "+(bay+1)+" reset.");
+        }
+    }
+    private boolean megaRunning;
+    private void mega(Player p,String name) {
+        if(megaRunning) {p.sendMessage("Mega printer busy.");return;}
+        List<Voxel> plan;
+        if(name.equals("again")) plan=ledger.getStringList(OWNER+".last").stream().map(Voxel::decode).toList();
+        else if(names.contains(name) && !name.equals("custom")) plan=Models.make(name);
+        else {p.sendMessage("/megaprint benchy | vase | gear | duck | again");return;}
+        if(plan.isEmpty()) {p.sendMessage("Complete a design first.");return;}
+        List<String> old=ledger.getStringList(OWNER+".mega");
+        Map<Block,Material> previous=new HashMap<>();
+        for(String encoded:old) {
+            Voxel v=Voxel.decode(encoded);
+            for(int i=0;i<27;i++) previous.put(megaBlock(v,i),v.material());
+        }
+        for(Voxel v:plan) for(int i=0;i<27;i++) {
+            Block b=megaBlock(v,i);
+            if(!b.isEmpty() && previous.get(b)!=b.getType()) {p.sendMessage("Mega bed obstructed at "+b.getX()+" "+b.getY()+" "+b.getZ());return;}
+        }
+        previous.forEach((b,m)->{if(b.getType()==m)b.setType(Material.AIR,false);});
+        ledger.set(OWNER+".mega",plan.stream().map(Voxel::encode).toList());
+        save();
+        megaRunning=true;
+        p.setAllowFlight(true);
+        p.teleport(new Location(world,256.5,283,214.5,180,0));
+        p.setFlying(true);
+        new BukkitRunnable() {
+            int n;
+            public void run() {
+                int end=Math.min(n+15,plan.size());
+                while(n<end) {
+                    Voxel v=plan.get(n++);
+                    for(int i=0;i<27;i++) {
+                        Block b=megaBlock(v,i);
+                        if(b.isEmpty()) b.setType(v.material(),false);
+                    }
+                }
+                if(n==plan.size()) {
+                    megaRunning=false;
+                    points.merge(OWNER,10,Integer::sum);
+                    ledger.set(OWNER+".points",score(OWNER));
+                    save();
+                    if(p.isOnline()) p.sendMessage("Mega print complete • +10 points");
+                    cancel();
+                }
+            }
+        }.runTaskTimer(plugin,1,1);
+    }
+    private Block megaBlock(Voxel v,int i) {
+        return world.getBlockAt(255+v.x()*3+i%3,265+v.y()*3+i/9,159+v.z()*3+(i/3)%3);
+    }
+    void ownerAction(Player p,String command,String[] args) {
+        if(!started || !OwnerPanel.owner(p)) return;
+        String model=args.length==0?"benchy":args[0].toLowerCase(Locale.ROOT);
+        switch(command) {
+            case "megaprint" -> mega(p,model);
+            case "rainbowprint" -> {
+                if(active.containsKey(OWNER) || !names.contains(model) || model.equals("custom")) {p.sendMessage("Choose an idle preset.");return;}
+                begin(p,model,false);
+                Job j=active.get(OWNER);
+                if(j!=null) {
+                    List<Voxel> rainbow=new ArrayList<>();
+                    for(Voxel v:j.plan) rainbow.add(new Voxel(v.x(),v.y(),v.z(),wheelColors.get(Math.floorMod(v.y()+v.x()/3,8))));
+                    j.plan=rainbow;
+                    j.rainbow=true;
+                    j.persist();
+                }
+            }
+            case "printall" -> {
+                int count=0;
+                for(int i=0;i<8;i++) if(bayJob(i)==null) {
+                    String type=names.get(i%4);
+                    Job j=new Job(UUID.randomUUID(),i,type,Models.make(type),true);
+                    j.clear();
+                    active.put(j.id,j);
+                    count++;
+                }
+                p.sendMessage("Started "+count+" showcase prints.");
+            }
+            case "repairprinter","cancelprint" -> {
+                if(!model.matches("[1-8]")) {p.sendMessage("/"+command+" <1-8>");return;}
+                controlBay(p,Integer.parseInt(model)-1,"reset");
+            }
+            case "givepoints" -> {
+                Player target=args.length==2?Bukkit.getPlayerExact(args[0]):null;
+                if(target==null || !args[1].matches("[1-9][0-9]{0,5}")) {p.sendMessage("/givepoints <player> <1-999999>");return;}
+                UUID id=target.getUniqueId();
+                int amount=Integer.parseInt(args[1]);
+                long total=(long)score(id)+amount;
+                if(total>1000000000) {p.sendMessage("Point limit reached.");return;}
+                points.put(id,(int)total);
+                ledger.set(id+".points",total);
+                save();
+                target.sendMessage("+"+amount+" print points");
+                p.sendMessage("Awarded "+amount+" to "+target.getName());
+            }
+            case "raincoins" -> {
+                if(args.length>0 && !model.matches("[1-9][0-9]{0,5}")) {p.sendMessage("/raincoins <1-999999>");return;}
+                int amount=args.length==0?100:Integer.parseInt(model);
+                int recipients=0;
+                for(Player player:Bukkit.getOnlinePlayers()) {
+                    if(economy.depositPlayer(player,amount).transactionSuccess()) {
+                        recipients++;
+                        player.sendMessage("§6Coin rain! +"+amount);
+                    }
+                }
+                p.sendMessage("Paid "+recipients+" players.");
+            }
+            case "flex" -> Bukkit.broadcast(Component.text("Σ OWNER • "+p.getName()+" • ∞ coins • "+score(OWNER)+" points • "+ledger.getInt(OWNER+".completed")+" completed prints"));
+        }
     }
 }

@@ -10,6 +10,28 @@
 
 Spawn on the build plate beneath a brass nozzle. Look up for the four filament tubes, then follow a colour or open **/print visit**. The 13 destinations span 1,377 blocks east to west and 1,715 north to south. The workshops are protected. Run **/survival** to find a dry spot on the ground and build a home.
 
+## Σ OWNER · 4.1
+
+[Download the existing-server upgrade](../BambuMC-4.1-Owner-Update.zip). Stop Paper, extract into /minecraft/, replace plugins/BambuMC.jar, and start Paper. Look for BambuMC v4.1 and All workshops open.
+
+ItzRedirecttt gets the owner menu by authenticated UUID. Use **/admin** for the controls and live printer row. Left-click a bay to visit, right-click to finish a submitted job, or shift-right-click to cancel and clear that bed. Resetting discards its print. Keep online authentication enabled.
+
+| Command | Owner action |
+| --- | --- |
+| /spin, /spin jackpot | Spin again after the animation or force a 10,000-coin payout |
+| /instantprint 3 | Finish the submitted job in bay 3 |
+| /megaprint benchy, /megaprint again | Render a preset or your last design at 3× scale over the farm, up to 51 × 45 × 51 |
+| /rainbowprint vase | Animate a multicolour preset |
+| /printall | Start showcase models on all idle beds |
+| /cancelprint 3, /repairprinter 3 | Clear a bed and cancel its job |
+| /givepoints Player 50 | Add print points |
+| /raincoins 100 | Award every online player 100 coins |
+| /sigma, /disco, /flex | Toggle aura with lightning, toggle spawn lights or announce stats |
+| /freeze Player | Toggle movement lock until released or either player leaves |
+| /fly, /speed, /vanish, /god, /nick, /broadcast | Existing EssentialsX operator commands |
+
+The owner can build inside protected areas, gets the first TAB group and wears a particle crown. TAB displays ∞. The wallet tops up to 10 million once per second and owner coin gifts are issued directly. Mega prints replace the previous mega model. The owner can scale custom designs through /megaprint again after completing one.
+
 ## Print a model
 
 Open **/print** to choose a model. The printer assigns you a free bay and switches you into a restricted Creative session. A gold nozzle traces the print from the bottom up, with particles and a sound as each pass completes. You return to Survival when the printer finishes. Eight bays run independently. A second request from the same player shows job status. A full farm declines new orders before payment.
@@ -71,7 +93,7 @@ Use a full JDK 25 (java and javac) and Python 3.10+ with at least 5 GiB availabl
 python3 bambu.py --accept-eula
 ```
 
-The launcher checks SHA-256 digests for Paper 26.4 build 65, the Mojang server, BambuMC 4.0, ViaVersion 5.13.0, ViaBackwards 5.13.0 and ViaRewind 4.2.1. A fresh checkout builds all 183 stages on first launch. Earlier saves resume from stage 63, 131 or 165. The launcher replaces the previous bundled spool icon and preserves custom icons. Players enter once the console prints **All workshops open**.
+The launcher checks SHA-256 digests for Paper 26.4 build 65, the Mojang server, BambuMC 4.1, ViaVersion 5.13.0, ViaBackwards 5.13.0 and ViaRewind 4.2.1. A fresh checkout builds all 183 stages on first launch. Earlier saves resume from stage 63, 131 or 165. The launcher replaces the previous bundled spool icon and preserves custom icons. Players enter once the console prints **All workshops open**.
 
 For a public host, direct the server hostname to the host and allow inbound TCP 25565. Use the host console for administration. Run **stop** to save, then restart with `python3 bambu.py`. Player limits, view distance and simulation distance live in server.properties. The launcher manages the MOTD, online authentication, packet rate limit, remote management settings and Paper Anti-Xray. The plugin handles workshop protection, leaving survival buildable outside the elevated routes.
 

@@ -1,13 +1,38 @@
 name: BambuMC
-version: '4.0'
+version: '4.1'
 main: mc.bambu.BambuMC
 api-version: '26.4'
 depend: [Essentials, Vault, TAB]
 commands:
+  admin:
+    description: Owner control • admin
+  sigma:
+    description: Owner control • sigma
+  disco:
+    description: Owner control • disco
+  freeze:
+    description: Owner control • freeze
+  megaprint:
+    description: Owner control • megaprint
+  rainbowprint:
+    description: Owner control • rainbowprint
+  printall:
+    description: Owner control • printall
+  givepoints:
+    description: Owner control • givepoints
+  repairprinter:
+    description: Owner control • repairprinter
+  cancelprint:
+    description: Owner control • cancelprint
+  raincoins:
+    description: Owner control • raincoins
+  flex:
+    description: Owner control • flex
   printdemo:
     description: Console demonstration of four simultaneous builds
     permission: bambu.staff
   wheel:
+    aliases: [spin]
     description: One free coin spin per hour
   instantprint:
     description: Owner instant finish

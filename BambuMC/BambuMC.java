@@ -48,11 +48,13 @@ public final class BambuMC extends JavaPlugin implements Listener {
     private World world;
     private boolean ready;
     private PrintShop shop;
+    private OwnerPanel panel;
     @Override public void onDisable() { if(shop!=null) shop.shutdown(); }
 
     @Override public void onEnable() {
         world = Bukkit.getWorlds().getFirst();
         shop = new PrintShop(this,world);
+        panel=new OwnerPanel(this,shop);
         stamps = new NamespacedKey(this,"stamps");
         Bukkit.getPluginManager().registerEvents(this,this);
         Bukkit.getScheduler().runTaskTimer(this, () -> {
@@ -230,6 +232,7 @@ public final class BambuMC extends JavaPlugin implements Listener {
             return true;
         }
         switch(cmd.getName()) {
+            case "admin","sigma","disco","freeze","megaprint","rainbowprint","printall","givepoints","repairprinter","cancelprint","raincoins","flex" -> panel.run(p,cmd.getName(),args);
             case "ams" -> {
                 int one=args.length==2?filaments.indexOf(args[0].toLowerCase(Locale.ROOT)):-1;
                 int two=args.length==2?filaments.indexOf(args[1].toLowerCase(Locale.ROOT)):-1;
@@ -279,18 +282,19 @@ public final class BambuMC extends JavaPlugin implements Listener {
             } else confetti(p,first,index);
             return;
         }
+        if(OwnerPanel.owner(e.getPlayer())) return;
         switch(block.getType()) {
             case CRAFTING_TABLE, STONECUTTER, SMITHING_TABLE, LOOM, CARTOGRAPHY_TABLE,
                  GRINDSTONE, ENDER_CHEST -> { }
             default -> e.setCancelled(true);
         }
     }
-    @EventHandler public void place(BlockPlaceEvent e) { if(inside(e.getBlock().getLocation())) e.setCancelled(true); }
-    @EventHandler public void breakBlock(BlockBreakEvent e) { if(inside(e.getBlock().getLocation())) e.setCancelled(true); }
+    @EventHandler public void place(BlockPlaceEvent e) { if(!OwnerPanel.owner(e.getPlayer()) && inside(e.getBlock().getLocation())) e.setCancelled(true); }
+    @EventHandler public void breakBlock(BlockBreakEvent e) { if(!OwnerPanel.owner(e.getPlayer()) && inside(e.getBlock().getLocation())) e.setCancelled(true); }
     @EventHandler public void burn(BlockBurnEvent e) { if(inside(e.getBlock().getLocation())) e.setCancelled(true); }
     @EventHandler public void ignite(BlockIgniteEvent e) { if(inside(e.getBlock().getLocation())) e.setCancelled(true); }
-    @EventHandler public void pour(PlayerBucketEmptyEvent e) { if(inside(e.getBlock().getLocation())) e.setCancelled(true); }
-    @EventHandler public void fill(PlayerBucketFillEvent e) { if(inside(e.getBlock().getLocation())) e.setCancelled(true); }
+    @EventHandler public void pour(PlayerBucketEmptyEvent e) { if(!OwnerPanel.owner(e.getPlayer()) && inside(e.getBlock().getLocation())) e.setCancelled(true); }
+    @EventHandler public void fill(PlayerBucketFillEvent e) { if(!OwnerPanel.owner(e.getPlayer()) && inside(e.getBlock().getLocation())) e.setCancelled(true); }
     @EventHandler public void explode(EntityExplodeEvent e) { e.blockList().removeIf(b->inside(b.getLocation())); }
     @EventHandler public void explode(BlockExplodeEvent e) { e.blockList().removeIf(b->inside(b.getLocation())); }
     @EventHandler public void change(EntityChangeBlockEvent e) { if(inside(e.getBlock().getLocation())) e.setCancelled(true); }
