@@ -1,6 +1,22 @@
 # BambuMC gallery
 
-Twenty screenshots from a 3D map viewer reading the saved Java 26.4 world. The viewer uses flat block colours and its own lighting. Select a view for the full 1440 × 900 image.
+Twenty-eight screenshots from a 3D map viewer reading the saved Java 26.4 world. The viewer uses flat block colours and its own lighting. Select a view for the full 1440 × 900 image.
+
+| Eight bays and four completed models | Hourly coin wheel |
+| --- | --- |
+| [![Eight bays and four completed models](21-print-farm.jpg)](21-print-farm.jpg) | [![Hourly coin wheel](25-wheel.jpg)](25-wheel.jpg) |
+
+| Four simultaneous jobs | Gold nozzle on an unfinished hull |
+| --- | --- |
+| [![Four simultaneous jobs](26-live.jpg)](26-live.jpg) | [![Gold nozzle on an unfinished hull](28-progress.jpg)](28-progress.jpg) |
+
+| Benchy • 733 blocks | Duck • 720 blocks |
+| --- | --- |
+| [![Benchy • 733 blocks](22-benchy.jpg)](22-benchy.jpg) | [![Duck • 720 blocks](23-duck.jpg)](23-duck.jpg) |
+
+| Fluted vase • 629 blocks | Gear • 516 blocks |
+| --- | --- |
+| [![Fluted vase • 629 blocks](24-vase.jpg)](24-vase.jpg) | [![Gear • 516 blocks](27-gear.jpg)](27-gear.jpg) |
 
 | P2S Combo with AMS 2 Pro | P1S Combo printing a fluted vase |
 | --- | --- |
@@ -41,4 +57,3 @@ Twenty screenshots from a 3D map viewer reading the saved Java 26.4 world. The v
 | P2S colour panel | Original AMS feeder |
 | --- | --- |
 | [![P2S colour panel](19-panel.jpg)](19-panel.jpg) | [![Original AMS feeder](20-ams.jpg)](20-ams.jpg) |
-

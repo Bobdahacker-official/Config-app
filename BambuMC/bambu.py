@@ -8,6 +8,8 @@ import os
 import sys
 import workshop
 import showroom
+import farm
+import integrations
 import runtime
 import re
 import urllib.request
@@ -66,6 +68,8 @@ def install():
             digest,
         )
 
+    integrations.setup(download)
+
 
 if "--install" in sys.argv:
     install()
@@ -90,7 +94,7 @@ max-players=24
 def configure():
     settings = properties.read_text().splitlines()
     required = {
-        "motd": "§a§lBambuMC  §8┃  §fSurvival  §7•  §b26.4\\n§a■ §b■ §d■ §e■  §fAMS 2 Pro  §8/  §fP1S + P2S Combo  §a/print",
+        "motd": "§a§lBambuMC  §8┃  §f3D Printing + Survival  §b26.4\\n§a■ §b■ §d■ §e■  §fBenchy or custom?  §a/print  §6/wheel",
         "online-mode": "true",
         "enable-rcon": "false",
         "enable-query": "false",
@@ -343,6 +347,14 @@ assert len(stages) == 131
 tiles = {}
 showroom.build(box, dot, disk)
 stages.extend(tiles.items())
+assert len(stages) == 165
+tiles = {}
+farm.build(box, dot, disk)
+stages.extend(tiles.items())
+assert len(stages)==179
+tiles={}
+farm.access(box,dot)
+stages.extend(tiles.items())
 # Resume the current tile after a restart. Release tickets after each build.
 write(
     "load",
@@ -379,7 +391,7 @@ for i, ((a, b), commands) in enumerate(stages):
         finish += [
             "setworldspawn 0 224 -20",
             "scoreboard objectives add bambuBuilt dummy",
-            "scoreboard players set #map bambuBuilt 3",
+            "scoreboard players set #map bambuBuilt 5",
             "say BambuMC ready",
         ]
     write(f"build{i}", commands + finish)

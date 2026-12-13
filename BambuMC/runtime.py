@@ -17,6 +17,7 @@ def compile_plugin():
             ["java", "-Dpaperclip.patchonly=true", "-jar", "paper.jar"], check=True
         )
         jars = [str(path) for path in Path("libraries").rglob("*.jar")]
+        jars.extend(["plugins/TAB.jar", "plugins/Vault.jar", "plugins/EssentialsX.jar"])
         subprocess.run(
             [
                 "javac",
@@ -28,6 +29,8 @@ def compile_plugin():
                 "-d",
                 str(classes),
                 "BambuMC.java",
+                "Models.java",
+                "PrintShop.java",
             ],
             check=True,
         )
@@ -44,7 +47,7 @@ def install_plugin():
     import shutil
 
     source = Path("dist/BambuMC.jar")
-    digest = "a3232129719373e4bdc94c7f94a5e392a58e9aa366a0f4babd5bea58fb8e7664"
+    digest = "4b6535b410ba5579fd56d22bdd47ad72f71512222cb7f203c843b5bc8654a943"
     if hashlib.sha256(source.read_bytes()).hexdigest() != digest:
         raise ValueError("BambuMC.jar checksum mismatch")
     draft = Path("plugins/BambuMC.tmp")

@@ -47,16 +47,19 @@ public final class BambuMC extends JavaPlugin implements Listener {
     private NamespacedKey stamps;
     private World world;
     private boolean ready;
+    private PrintShop shop;
+    @Override public void onDisable() { if(shop!=null) shop.shutdown(); }
 
     @Override public void onEnable() {
         world = Bukkit.getWorlds().getFirst();
+        shop = new PrintShop(this,world);
         stamps = new NamespacedKey(this,"stamps");
         Bukkit.getPluginManager().registerEvents(this,this);
         Bukkit.getScheduler().runTaskTimer(this, () -> {
             if (!ready) {
                 var objective = Bukkit.getScoreboardManager().getMainScoreboard().getObjective("bambuBuilt");
-                ready = objective != null && objective.getScore("#map").getScore()==3;
-                if (ready) getLogger().info("All workshops open");
+                ready = objective != null && objective.getScore("#map").getScore()==5;
+                if (ready) {shop.start(); getLogger().info("All workshops open");}
             }
             if (ready) for (Player player : world.getPlayers()) checkCourse(player);
         }, 1L, 5L);
@@ -66,7 +69,8 @@ public final class BambuMC extends JavaPlugin implements Listener {
         if (!world.equals(l.getWorld()) || l.getY()<210) return false;
         int x=Math.abs(l.getBlockX()), z=Math.abs(l.getBlockZ());
         boolean promenade = x<=180 && l.getZ()>=-1032 && l.getZ()<=-673;
-        return promenade || (Math.max(x,z)<=690 && Math.min(x,z)<=92);
+        boolean farm=x>=185 && x<=328 && l.getZ()>=12 && l.getZ()<218;
+        return farm || promenade || (Math.max(x,z)<=690 && Math.min(x,z)<=92);
     }
 
     private void hub(Player player) {
@@ -105,7 +109,7 @@ public final class BambuMC extends JavaPlugin implements Listener {
         }
     }
 
-    private void menu(Player p) {
+    void menu(Player p) {
         Inventory inv=Bukkit.createInventory(null,36,Component.text("BambuMC • Printer directory"));
         for(int i=0;i<stops.length;i++) {
             Stop s=stops[i];
@@ -194,7 +198,7 @@ public final class BambuMC extends JavaPlugin implements Listener {
     private void confetti(Player p,int first,int second) {
         Location center = new Location(world,0.5,233,-771.5);
         if (p.getWorld()!=world || p.getLocation().distanceSquared(center)>32*32) {
-            p.sendMessage("Use /print and choose the confetti cannon first.");
+            p.sendMessage("Use /print visit and choose the confetti cannon first.");
             return;
         }
         long now=System.currentTimeMillis();
@@ -221,7 +225,10 @@ public final class BambuMC extends JavaPlugin implements Listener {
     }
 
     @Override public boolean onCommand(CommandSender sender,Command cmd,String label,String[] args) {
-        if (!(sender instanceof Player p)) return true;
+        if (!(sender instanceof Player p)) {
+            if(cmd.getName().equals("printdemo") && sender==Bukkit.getConsoleSender()) shop.demo();
+            return true;
+        }
         switch(cmd.getName()) {
             case "ams" -> {
                 int one=args.length==2?filaments.indexOf(args[0].toLowerCase(Locale.ROOT)):-1;
@@ -231,7 +238,7 @@ public final class BambuMC extends JavaPlugin implements Listener {
             }
             case "spawn" -> { if(canTravel(p)) hub(p); }
             case "survival" -> { if(canTravel(p)) surface(p,8); }
-            case "print" -> menu(p);
+            case "print","giftprint","wheel","giftcoins","coins","instantprint","ink" -> shop.command(p,cmd.getName(),args);
             case "rules" -> p.sendMessage("Respect other players. No griefing, cheating, harassment or spam. Use /report <player> <reason>.");
             case "report" -> {
                 if (args.length<2) { p.sendMessage("/report <player> <reason>"); return true; }
@@ -253,7 +260,7 @@ public final class BambuMC extends JavaPlugin implements Listener {
         Player p=e.getPlayer();
         if(!ready) { p.kick(Component.text("BambuMC is building the workshops. Rejoin shortly.")); return; }
         if (!p.hasPlayedBefore()) hub(p);
-        p.sendMessage("§aBambuMC §f• /print for challenges • /survival to build • /rules");
+        p.sendMessage("§aBambuMC §f• /print for models • /print visit for challenges • /survival to build • /rules");
     }
 
     @EventHandler public void interact(PlayerInteractEvent e) {

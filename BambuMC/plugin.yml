@@ -1,12 +1,28 @@
 name: BambuMC
-version: '3.0'
+version: '4.0'
 main: mc.bambu.BambuMC
 api-version: '26.4'
+depend: [Essentials, Vault, TAB]
 commands:
+  printdemo:
+    description: Console demonstration of four simultaneous builds
+    permission: bambu.staff
+  wheel:
+    description: One free coin spin per hour
+  instantprint:
+    description: Owner instant finish
+  ink:
+    description: Set custom filament colour
+  coins:
+    description: Show wallet, rank and print points
+  giftprint:
+    description: Share your latest completed print with an online player
+  giftcoins:
+    description: Gift coins to another online player
   ams:
     description: Combine two filament colours at the confetti cannon
   print:
-    description: Open the printer directory
+    description: Print a model or visit the workshop directory
     aliases: [printers, workshop]
   spawn:
     description: Return to the print bed
