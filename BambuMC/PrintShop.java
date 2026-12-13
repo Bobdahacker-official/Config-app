@@ -26,8 +26,8 @@ import static mc.bambu.Models.*;
 
 final class PrintShop implements Listener {
     static final UUID OWNER=UUID.fromString("c3976162-aab5-4cc6-85ad-70ae0ac5149b");
-    private static final List<String> names=List.of("benchy","gear","vase","duck","custom");
-    private static final int[] slots={10,11,12,13,14,16,20,22,24,28,29,30,31,32,33,34};
+    private static final List<String> names=List.of("benchy","gear","vase","duck","custom","panda","lighthouse","spool");
+    private static final int[] slots={10,11,12,13,14,16,20,22,24,28,29,30,31,32,33,34,38,39,40,42};
     private static final int[] awards={5,10,15,20,10,15,25,10};
     private static final List<Material> wheelColors=List.of(Material.LIME_CONCRETE,Material.CYAN_CONCRETE,
         Material.ORANGE_CONCRETE,Material.MAGENTA_CONCRETE,Material.RED_CONCRETE,
@@ -79,6 +79,7 @@ final class PrintShop implements Listener {
 
     private void save(){ledger.flush();}
     boolean busyId(UUID id){return active.containsKey(id);}
+    String latest(UUID id){return ledger.getString(id+".latestModel","design");}
     List<String> last(UUID id){return ledger.getStringList(id+".last");}
     boolean receive(UUID id,List<String> plan){
         if(plan.isEmpty() || ledger.contains(id+".gift"))return false;
@@ -121,7 +122,7 @@ final class PrintShop implements Listener {
         void reserve(){
             for(int dx:new int[]{-9,0,9}) for(int dz:new int[]{-9,0,9})
                 chunks.add(world.getChunkAt((x+dx)>>4,(z+dz)>>4));
-            for(Chunk chunk:chunks) if(tickets.merge(chunk,1,Integer::sum)==1) chunk.addPluginChunkTicket(plugin);
+            for(Chunk chunk:chunks)hold(chunk);
         }
         void clear() {
             for(int i=-8;i<=8;i++) for(int j=-8;j<=8;j++) for(int h=226;h<=242;h++) {
@@ -215,14 +216,18 @@ final class PrintShop implements Listener {
             budget-=job.cursor-before;
         }
     }
+    void hold(Chunk chunk){
+        if(tickets.merge(chunk,1,Integer::sum)==1)chunk.addPluginChunkTicket(plugin);
+    }
+    void dropTicket(Chunk chunk){
+        if(tickets.merge(chunk,-1,Integer::sum)==0){
+            tickets.remove(chunk);
+            chunk.removePluginChunkTicket(plugin);
+        }
+    }
     private void release(Job job) {
         active.remove(job.id);
-        for(Chunk chunk:job.chunks) {
-            if(tickets.merge(chunk,-1,Integer::sum)==0) {
-                tickets.remove(chunk);
-                chunk.removePluginChunkTicket(plugin);
-            }
-        }
+        for(Chunk chunk:job.chunks)dropTicket(chunk);
     }
     private void finish(Job job) {
         if(job.demo) {
@@ -232,6 +237,7 @@ final class PrintShop implements Listener {
             int total=ledger.getInt(key)+10;
             ledger.set(key,total);
             ledger.set(job.id+".completed",ledger.getInt(job.id+".completed")+1);
+            ledger.set(job.id+".latestModel",job.model);
             ledger.set(job.id+".last",job.plan.stream().map(Voxel::encode).toList());
             ledger.set(job.id+".job",null);
             save();
@@ -288,7 +294,7 @@ final class PrintShop implements Listener {
             stored=ledger.getStringList(id+(model.equals("gift")?".gift":".last")).stream().map(Voxel::decode).toList();
             if(stored.isEmpty()) {p.sendMessage("No design stored in that slot.");return;}
         }
-        if(!replay && !names.contains(model)) {p.sendMessage("/print benchy | gear | vase | duck | custom");return;}
+        if(!replay && !names.contains(model)) {p.sendMessage("/print benchy | gear | vase | duck | panda | lighthouse | spool | custom");return;}
         if(!tycoon.ready(p))return;
         int bay=tycoon.bay(id);if(bay<0)bay=available();
         if(bay<0) {p.sendMessage("Shared bays full. Claim a private printer with /factory.");return;}
@@ -394,16 +400,16 @@ final class PrintShop implements Listener {
         Material[] icons={Material.OAK_BOAT,Material.COPPER_BLOCK,Material.FLOWER_POT,Material.YELLOW_DYE,
                 Material.CRAFTING_TABLE,Material.COMPASS,Material.SUNFLOWER,Material.GOLD_INGOT,Material.MAP,
                 Material.BLAST_FURNACE,Material.CHEST,Material.STRING,Material.EMERALD,
-                Material.NETHER_STAR,Material.AMETHYST_CLUSTER,Material.WRITABLE_BOOK};
+                Material.NETHER_STAR,Material.AMETHYST_CLUSTER,Material.WRITABLE_BOOK,Material.BAMBOO,Material.LANTERN,Material.CYAN_WOOL,Material.CLOCK};
         String[] labels={"Benchy • Free","Gear • 5 coins","Fluted vase • 5 coins","Duck • 5 coins",
                 "Custom design • Free","Visit the workshops","Hourly wheel","Wallet & speed","Visit print farm",
                 "Personal factory","Daily bundle","Filament supplies","Marketplace",
-                "Weekly contest","Explore the lab","All maker activities"};
+                "Weekly contest","Explore the lab","All maker activities","Panda • 5 coins","Lighthouse • 5 coins","Rainbow spool • 5 coins","Daily challenges"};
         for(int i=0;i<slots.length;i++) {
             ItemStack item=new ItemStack(icons[i]);
             ItemMeta meta=item.getItemMeta();
             meta.displayName(Component.text(labels[i]));
-            if(i<5) meta.lore(List.of(Component.text("Finish to earn 10 points")));
+            if(i<5 || i>=16 && i<=18) meta.lore(List.of(Component.text("Finish to earn 10 points")));
             item.setItemMeta(meta);
             inv.setItem(slots[i],item);
         }
@@ -489,7 +495,9 @@ final class PrintShop implements Listener {
             Bukkit.getScheduler().runTask(plugin,()->{
                 if(!p.isOnline() || menus.get(p.getUniqueId())!=inv || busy(p)) return;
                 p.closeInventory();
-                if(choice<5) begin(p,names.get(choice),false);
+                if(choice==19)tycoon.command(p,"challenges",new String[0]);
+                else if(choice>=16)begin(p,names.get(choice-11),false);
+                else if(choice<5) begin(p,names.get(choice),false);
                 else if(choice==5) plugin.menu(p);
                 else if(choice==6) wheel(p);
                 else if(choice==7) status(p);
@@ -592,7 +600,7 @@ final class PrintShop implements Listener {
         List<Voxel> plan;
         if(name.equals("again")) plan=ledger.getStringList(OWNER+".last").stream().map(Voxel::decode).toList();
         else if(names.contains(name) && !name.equals("custom")) plan=Models.make(name);
-        else {p.sendMessage("/megaprint benchy | vase | gear | duck | again");return;}
+        else {p.sendMessage("/megaprint benchy | vase | gear | duck | panda | lighthouse | spool | again");return;}
         if(plan.isEmpty()) {p.sendMessage("Complete a design first.");return;}
         List<String> old=ledger.getStringList(OWNER+".mega");
         Map<Block,Material> previous=new HashMap<>();

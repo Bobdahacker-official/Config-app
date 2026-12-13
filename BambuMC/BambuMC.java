@@ -242,7 +242,7 @@ public final class BambuMC extends JavaPlugin implements Listener {
             return true;
         }
         switch(cmd.getName()) {
-            case "maker","factory","prestige","daily","filament","contract","fixprinter","publish","sellprint","auction","market","trending","contest","explore","event","achievements" -> shop.tycoon.command(p,cmd.getName(),args);
+            case "challenges","maker","factory","prestige","daily","filament","contract","fixprinter","publish","sellprint","auction","market","trending","contest","explore","event","achievements" -> shop.tycoon.command(p,cmd.getName(),args);
             case "admin","sigma","disco","freeze","megaprint","rainbowprint","printall","givepoints","repairprinter","cancelprint","raincoins","flex" -> panel.run(p,cmd.getName(),args);
             case "ams" -> {
                 int one=args.length==2?filaments.indexOf(args[0].toLowerCase(Locale.ROOT)):-1;

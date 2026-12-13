@@ -50,7 +50,7 @@ def install_plugin():
     import shutil
 
     source = Path("dist/BambuMC.jar")
-    digest = "7e0366bbe1a1272c3b0c962cb7bd2f2806302505914e2f587df44e3df35cfe4e"
+    digest = "0ff971e038f3e23a247d09dc588284cd0c49ab9baa335c9c582c0e476bca411f"
     if hashlib.sha256(source.read_bytes()).hexdigest() != digest:
         raise ValueError("BambuMC.jar checksum mismatch")
     draft = Path("plugins/BambuMC.tmp")

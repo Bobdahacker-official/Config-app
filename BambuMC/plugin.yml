@@ -1,9 +1,11 @@
 name: BambuMC
-version: '5.0'
+version: '5.1'
 main: mc.bambu.BambuMC
 api-version: '26.4'
 depend: [Essentials, Vault, TAB]
 commands:
+  challenges:
+    description: Daily personal challenges
   maker:
     description: BambuMC maker
   factory:

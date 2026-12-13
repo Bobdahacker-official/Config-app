@@ -70,6 +70,51 @@ final class Models {
         box(6,8,-2,8,9,2,Material.ORANGE_CONCRETE);
         for(int side:new int[]{-3,3}) set(5,10,side,Material.BLACK_CONCRETE);
     }
+    private void panda(){
+        Material dark=Material.BLACK_CONCRETE,white=Material.WHITE_CONCRETE;
+        box(-4,0,-3,4,6,3,white);
+        for(int d:new int[]{-1,1}){
+            box(3*d-1,0,2,3*d+1,2,5,dark);
+            box(5*d-1,4,-2,5*d+1,6,3,dark);
+            box(4*d-1,11,-1,4*d+1,13,1,dark);
+        }
+        box(-4,6,-4,4,11,4,white);
+        box(-3,12,-3,3,12,3,white);
+        for(int d:new int[]{-1,1}){
+            box(2*d-1,8,4,2*d+1,9,4,dark);
+            set(2*d,9,4,white);
+        }
+        box(-1,7,5,1,8,5,white);set(0,8,5,dark);
+        box(5,0,4,5,10,4,Material.LIME_CONCRETE);
+        for(int y:new int[]{3,7,10})box(6,y,4,7,y,4,Material.LIME_CONCRETE);
+    }
+    private void lighthouse(){
+        for(int h=0;h<=14;h++){
+            int r=h==0?6:h<5?4:h<9?3:h==9?5:h<13?2:h==13?4:1;
+            for(int x=-r;x<=r;x++)for(int z=-r;z<=r;z++){
+                int d=x*x+z*z;
+                if(d>r*r)continue;
+                Material m=h==0||h==9?Material.BLACK_CONCRETE:
+                    h>=13?Material.RED_CONCRETE:h>=10?Material.YELLOW_CONCRETE:
+                    h%4<2?Material.WHITE_CONCRETE:Material.RED_CONCRETE;
+                if(h>=10 && h<13 && (x==0||z==0) && d==4)m=Material.BLACK_CONCRETE;
+                if(h==3 && z>0 && Math.abs(x)<2)m=Material.BLUE_CONCRETE;
+                set(x,h,z,m);
+            }
+        }
+    }
+    private void spool(){
+        for(int x=-5;x<=5;x++)for(int y=-6;y<=6;y++)for(int z=-6;z<=6;z++){
+            int radius=y*y+z*z;
+            if(radius<4 || radius>(Math.abs(x)==5?36:23))continue;
+            Material m=Math.abs(x)==5?Material.BLACK_CONCRETE:palette.get(x+4);
+            if(Math.abs(x)==5 && radius<=8)m=Material.WHITE_CONCRETE;
+            if(Math.abs(x)==5 && radius>=13 && radius<=23 && (y==0||z==0))continue;
+            set(x,y+6,z,m);
+        }
+        box(-5,0,-3,5,0,-2,Material.BLACK_CONCRETE);
+        box(-5,0,2,5,0,3,Material.BLACK_CONCRETE);
+    }
     static List<Voxel> make(String name) {
         Models model=new Models();
         switch(name) {
@@ -77,6 +122,9 @@ final class Models {
             case "vase" -> model.vase();
             case "gear" -> model.gear();
             case "duck" -> model.duck();
+            case "panda" -> model.panda();
+            case "lighthouse" -> model.lighthouse();
+            case "spool" -> model.spool();
             default -> throw new IllegalArgumentException(name);
         }
         return List.copyOf(model.cells.values());

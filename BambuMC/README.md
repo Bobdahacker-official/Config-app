@@ -10,9 +10,23 @@
 
 Spawn on the build plate beneath a brass nozzle. Look up for the four filament tubes, then follow a colour or open **/print visit**. The 13 destinations span 1,377 blocks east to west and 1,715 north to south. The workshops are protected. Run **/survival** to find a dry spot on the ground and build a home.
 
-## Factory update 5.0
+## Factory update 5.1
 
-[Download the Paper upgrade](../BambuMC-5.0-Update.zip). Stop Paper. Extract in `/minecraft/` and replace **plugins/BambuMC.jar**. Start Paper again. Keep the BambuMC world and the existing plugin data folder. The upgrade imports print records on first launch. For a larger server set the player limit to 100 in the hosting panel, with view distance 6 and simulation distance 4 as starting values. Hosting capacity determines sustainable concurrency.
+[Download the 5.1 upgrade](../BambuMC-5.1-Update.zip). Stop Paper, extract into `/minecraft/`, replace `plugins/BambuMC.jar` and restart. This includes 5.0. Visit **/factory** to refresh an older plot. Keep your world and plugin data directory.
+
+Open **/print** and choose a panda, lighthouse or rainbow spool for five coins. The clock opens **/challenges**. Three personal tasks rotate at midnight UTC. Each pays 250 coins. Completing the set automatically grants another 1,000 coins and three rainbow spools. The free **/daily** bundle remains separate.
+
+At your factory's front console, right-click the loom for materials, the crafter for models or the smithing table for **/factory status**. H2C unlocks one automatic line. **/factory expand** adds another for 25,000 coins, up to three. With **/factory auto** on, each line consumes one selected spool per minute while online. Watch the side machines assemble spools when the plot is loaded. Lines remain installed through prestige and reactivate when you reach H2C and enable automation again.
+
+A sale includes the plot, printer, production lines, nozzle, trim and robot. If you already own a starter plot, the seller gets that workshop and its equipment in exchange. Read the prompt before confirming.
+
+Use **/explore parkour** to start from scratch. Land on the emerald pads at 6 and 12 to save your place until you disconnect, restart the course or the course changes. Missed jumps return you to that pad. At **/explore boss**, nearby players set the core's starting health. Its bar shows the attack window. The fight resets after 90 seconds without a hit.
+
+Weekly entries must come from **/print custom** followed by **/print submit**. Enter with **/contest enter** before printing another model.
+
+## Factory gameplay
+
+For 100 configured slots, set the limit in the hosting panel. Start with view distance 6 and simulation distance 4.
 
 ### First session
 
@@ -28,7 +42,7 @@ Daily bundles reset at midnight UTC. The featured material and bonus both change
 | /factory upgrade | Buy the next printer. The sequence is A1, P1S, P2S Combo, X1 Carbon, H2C, H3C and Sigma Edition |
 | /factory nozzle | Buy one of five speed upgrades |
 | /factory pet | Buy a maintenance robot for 300 coins or toggle it |
-| /factory auto | Starting at H2C, process one selected spool per minute while online for coins |
+| /factory auto | Starting at H2C, process one selected spool per line per minute while online for coins |
 | /factory paint | Cycle unlocked trims |
 | /factory visit Alex | Visit an online maker |
 | /factory sell 2000 | List an upgraded factory. Production pauses until purchase or /factory unlist |
@@ -140,7 +154,7 @@ Use a full JDK 25 (java and javac) and Python 3.10+ with at least 5 GiB availabl
 python3 bambu.py --accept-eula
 ```
 
-The launcher checks SHA-256 digests for Paper 26.4 build 65, the Mojang server, BambuMC 5.0, ViaVersion 5.13.0, ViaBackwards 5.13.0 and ViaRewind 4.2.1. A fresh checkout builds all 183 stages on first launch. Earlier saves resume from stage 63, 131 or 165. The launcher replaces the previous bundled spool icon and preserves custom icons. Players enter once the console prints **All workshops open**.
+The launcher checks SHA-256 digests for Paper 26.4 build 65, the Mojang server, BambuMC 5.1, ViaVersion 5.13.0, ViaBackwards 5.13.0 and ViaRewind 4.2.1. A fresh checkout builds all 183 stages on first launch. Earlier saves resume from stage 63, 131 or 165. The launcher replaces the previous bundled spool icon and preserves custom icons. Players enter once the console prints **All workshops open**.
 
 For a public host, direct the server hostname to the host and allow inbound TCP 25565. Use the host console for administration. Run **stop** to save, then restart with `python3 bambu.py`. Player limits, view distance and simulation distance live in server.properties. The launcher manages the MOTD, online authentication, packet rate limit, remote management settings and Paper Anti-Xray. The plugin handles workshop protection, leaving survival buildable outside the elevated routes.
 

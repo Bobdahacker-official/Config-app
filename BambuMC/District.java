@@ -8,6 +8,7 @@ import java.util.concurrent.CompletableFuture;
 final class District {
     final World world;
     final BambuMC plugin;
+    final PrintShop shop;
     private final Set<Integer> building=new HashSet<>();
     static int x(int plot) {return 1040+32*(plot%16);}
     static int z(int plot) {return 1040+32*(plot/16);}
@@ -16,7 +17,7 @@ final class District {
         return (x>=1024 && x<1536 && z>=1024 && z<2048) ||
             (Math.abs(x)<=72 && z>=700 && z<=860);
     }
-    District(BambuMC plugin,World world) {this.plugin=plugin;this.world=world;}
+    District(BambuMC plugin,World world,PrintShop shop) {this.shop=shop;this.plugin=plugin;this.world=world;}
     void put(int x,int y,int z,Material m) {
         var b=world.getBlockAt(x,y,z);
         if(b.getType()!=m) b.setType(m,false);
@@ -24,7 +25,7 @@ final class District {
     void box(int x,int y,int z,int X,int Y,int Z,Material m) {
         for(int a=x;a<=X;a++) for(int b=y;b<=Y;b++) for(int c=z;c<=Z;c++) put(a,b,c,m);
     }
-    void build(int plot,int level,int skin,Runnable done,Runnable fail) {
+    void build(int plot,int level,int skin,int lines,Runnable done,Runnable fail) {
         if(!building.add(plot)){fail.run();return;}
         int x=x(plot),z=z(plot);
         List<CompletableFuture<Chunk>> parts=new ArrayList<>();
@@ -57,10 +58,54 @@ final class District {
                     put(a,228,z-13,Material.SEA_LANTERN);
                 }
                 for(int i=-14;i<=14;i+=4) put(x+i,223,z+14,Material.SEA_LANTERN);
+                // Control console along the front lip, outside the build volume.
+                box(x-8,225,z+12,x-4,225,z+12,Material.POLISHED_BLACKSTONE);
+                put(x-8,226,z+12,Material.LOOM);
+                put(x-6,226,z+12,Material.CRAFTER);
+                put(x-4,226,z+12,Material.SMITHING_TABLE);
+                for(int a=-10;a<=10;a+=5)put(x+a,224,z+13,Material.SEA_LANTERN);
+                for(int side:new int[]{-11,11}){
+                    for(int h=228;h<=244;h+=4)put(x+side,h,z+10,trim);
+                    for(int j=-9;j<=9;j++){
+                        put(x+side,224,z+j,Material.BLACK_CONCRETE);
+                        put(x+side,225,z+j,level>=2?Material.GRAY_STAINED_GLASS:Material.AIR);
+                        put(x+side,244,z+j,level>=4?Material.SEA_LANTERN:Material.AIR);
+                    }
+                }
+                for(int j=-9;j<=9;j++)for(int h=226;h<=231;h++)
+                    put(x+j,h,z-10,level>=3?Material.LIGHT_GRAY_STAINED_GLASS:Material.AIR);
+                box(x-15,224,z-10,x-12,230,z+10,Material.AIR);
+                for(int i=0;i<lines;i++){
+                    int a=x-14,b=z-7+7*i;
+                    box(a-1,224,b-2,a+1,224,b+2,Material.POLISHED_BLACKSTONE);
+                    for(int d:new int[]{-2,2})box(a,225,b+d,a,229,b+d,trim);
+                    box(a,229,b-1,a,229,b+1,Material.SEA_LANTERN);
+                    put(a,228,b,Material.GOLD_BLOCK);
+                    put(a+1,225,b-2,Material.OBSERVER);
+                }
                 done.run();
             }));
     }
 
+    void production(int plot,int line,int filament){
+        int a=x(plot)-14,b=z(plot)-7+7*line;
+        if(!world.isChunkLoaded(a>>4,b>>4))return;
+        Set<Chunk> held=new HashSet<>();
+        for(int z:new int[]{b-1,b+1})held.add(world.getChunkAt(a>>4,z>>4));
+        held.forEach(shop::hold);
+        Bukkit.getScheduler().runTaskLater(plugin,()->held.forEach(shop::dropTicket),22);
+        Material colour=filament==9?Material.GOLD_BLOCK:Models.palette.get(filament);
+        for(int h=0;h<3;h++) {
+            int row=h;
+            Bukkit.getScheduler().runTaskLater(plugin,()->{
+                if(!world.isChunkLoaded(a>>4,b>>4)||world.getBlockAt(a,228,b).getType()!=Material.GOLD_BLOCK)return;
+                if(row==0)box(a-1,225,b-1,a+1,227,b+1,Material.AIR);
+                box(a-1,225+row,b-1,a+1,225+row,b+1,row==1?colour:Material.WHITE_CONCRETE);
+                put(a,225+row,b,Material.BLACK_CONCRETE);
+                world.spawnParticle(Particle.END_ROD,a+.5,226+row,b+.5,8,.5,.1,.5,.01);
+            },10L*row);
+        }
+    }
     void mini(int index,int t){
         int x=x(index)+13,z=z(index)-13+t*3;
         Material colour=t==9?Material.GOLD_BLOCK:Models.palette.get(t);
@@ -121,7 +166,7 @@ final class District {
             x+=i==0?0:rng.nextInt(3)-1;
             x=Math.max(30,Math.min(40,x));
             box(x-1,224+i/2,742+3*i,x+1,224+i/2,743+3*i,
-                i==18?Material.GOLD_BLOCK:Models.palette.get(i%5));
+                i==18?Material.GOLD_BLOCK:i==6||i==12?Material.EMERALD_BLOCK:Models.palette.get(i%5));
         }
     }
     void visit(Player p,int x,int y,int z) {

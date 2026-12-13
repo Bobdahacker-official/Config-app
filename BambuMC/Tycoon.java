@@ -50,6 +50,7 @@ final class Tycoon implements Listener {
         if(bot!=null)bot.remove();
     }
     void close(){
+        gauge.removeAll();
         for(var bot:robots.values())bot.remove();
         robots.clear();
         save();
@@ -83,7 +84,7 @@ final class Tycoon implements Listener {
     Tycoon(BambuMC plugin,World world,PrintShop shop,Economy economy) {
         this.plugin=plugin;
         this.shop=shop;
-        city=new District(plugin,world);
+        city=new District(plugin,world,shop);
         money=economy;
         file=plugin.getDataFolder().toPath().resolve("district.yml");
         try {
@@ -154,6 +155,64 @@ final class Tycoon implements Listener {
     private int tier(UUID id){return n(key(id)+"tier");}
     private int prestige(UUID id){return n(key(id)+"prestige");}
     private String plot(int index){return "plots."+index+".";}
+    private static final String[] TASKS={"Complete prints","Mine spools","Decode lab pads","Hit a red boss core","Craft filament batches","Finish daily parkour","Discover the secret archive"};
+    private static final int[] TARGET={3,6,1,3,2,1,1};
+    private static final String[] PATHS={"print","explore mine","explore lab","explore boss","filament","explore parkour","explore lab"};
+    static List<Integer> tasks(UUID id,long date){
+        Random rng=new Random(id.getMostSignificantBits()^id.getLeastSignificantBits()^(date*0x9E3779B97F4A7C15L));
+        List<Integer> tasks=new ArrayList<>(List.of(1,2,3,5,6));
+        Collections.shuffle(tasks,rng);
+        return List.of(rng.nextBoolean()?0:4,tasks.get(0),tasks.get(1));
+    }
+    private void challenge(UUID id,int activity){
+        String k=key(id)+"challenge.";
+        long date=day();
+        var tasks=tasks(id,date);
+        if(activity>=0 && !tasks.contains(activity))return;
+        if(db.getLong(k+"date")!=date){
+            set(key(id)+"challenge",null);set(k+"date",date);
+        }
+        Player p=Bukkit.getPlayer(id);
+        if(activity<0){
+            if(p==null)return;
+            msg(p,"Daily challenges • 250 coins each • all three earn 1,000 extra and 3 rainbow spools");
+            for(int t:tasks)link(p,TASKS[t]+" "+n(k+t)+"/"+TARGET[t],PATHS[t]);
+            return;
+        }
+        if(n(k+activity)>=TARGET[activity])return;
+        int progress=add(k+activity,1);
+        if(p!=null)msg(p,TASKS[activity]+" • "+progress+"/"+TARGET[activity]);
+        if(progress!=TARGET[activity])return;
+        pay(id,250);
+        if(tasks.stream().allMatch(t->n(k+t)>=TARGET[t])){
+            add(key(id)+"stock.7",3);pay(id,1000);
+            milestones(id,"Challenge sets",add(key(id)+"sets",1));
+            if(p!=null)msg(p,"Daily set completed • 1,000 bonus coins and three rainbow spools!");
+        }
+    }
+    private final Map<UUID,Location> checkpoints=new HashMap<>();
+    private void course(Player p,Location l){
+        if(l.getBlockX()<28||l.getBlockX()>42||l.getBlockZ()<740||l.getBlockZ()>800)return;
+        UUID id=p.getUniqueId();
+        if(l.getY()<224.85){
+            if(!tap(p,450))return;
+            p.setFallDistance(0);
+            p.teleportAsync(checkpoints.getOrDefault(id,new Location(city.world,35.5,225,742.5)));
+            return;
+        }
+        if(!p.isOnGround()||p.isFlying())return;
+        Material floor=l.clone().subtract(0,.1,0).getBlock().getType();
+        if(floor==Material.EMERALD_BLOCK && (!checkpoints.containsKey(id)||l.getBlockY()>checkpoints.get(id).getBlockY())){
+            checkpoints.put(id,new Location(city.world,l.getBlockX()+.5,l.getBlockY(),l.getBlockZ()+.5));
+            msg(p,"Checkpoint saved • "+(l.getBlockZ()<770?"6":"12")+"/18");
+            p.playSound(l,Sound.BLOCK_NOTE_BLOCK_CHIME,1,1.5f);
+        }
+        String k=key(id);
+        if(floor==Material.GOLD_BLOCK && l.getBlockY()==234 && n(k+"jump")!=day()){
+            set(k+"jump",day());pay(id,500);challenge(id,5);
+            milestones(id,"Daily runs",add(k+"laps",1));msg(p,"Daily finish • +500 coins");
+        }
+    }
     private void account(Player p) {
         String k=key(p);
         set(k+"name",p.getName());
@@ -165,8 +224,8 @@ final class Tycoon implements Listener {
     }
     void start() {
         today=day();
-        if(n("arcadeVersion")!=2){
-            city.arcade(today);set("arcadeVersion",2);set("courseDay",today);save();
+        if(n("arcadeVersion")!=3){
+            city.arcade(today);set("arcadeVersion",3);set("courseDay",today);save();
         }
         if(n("courseDay")!=today){city.parkour(today);set("courseDay",today);}
         rollWeek();
@@ -177,6 +236,7 @@ final class Tycoon implements Listener {
                 Player p=Bukkit.getPlayer(id);
                 if(p==null || p.getWorld()!=city.world)continue;
                 Location l=p.getLocation();
+                course(p,l);
                 if(Math.abs(l.getX())<2 && l.getZ()>756 && l.getZ()<786 && l.getY()>=224 && l.getY()<225 && !p.isSneaking())
                     p.setVelocity(new org.bukkit.util.Vector(0,0,.45));
             }
@@ -190,12 +250,12 @@ final class Tycoon implements Listener {
     }
     @EventHandler public void leave(PlayerQuitEvent e){
         UUID id=e.getPlayer().getUniqueId();
-        robot(id);titles.remove(id);participants.remove(id);marked.remove(id);taps.remove(id);
+        checkpoints.remove(id);robot(id);titles.remove(id);participants.remove(id);marked.remove(id);taps.remove(id);
     }
     private void property(Player p,UUID id,boolean renovate){
         int index=slot(id);
         if(index<0 || n(key(id)+"sale")>0){msg(p,"Factory unavailable or listed for sale.");return;}
-        if(shop.busyId(id) && (renovate || n(plot(index)+"ready")==0)){msg(p,"Wait for this print to finish.");return;}
+        if(shop.busyId(id) && (renovate || n(plot(index)+"ready")==0 || n(plot(index)+"edition")!=51)){msg(p,"Wait for this print to finish.");return;}
         if(!loading.add(id)){msg(p,"Preparing that plot.");return;}
         int level=tier(id),skin=n(key(id)+"skin");
         Runnable arrive=()->{
@@ -207,14 +267,16 @@ final class Tycoon implements Listener {
                 link(p,"Choose a model","print");
                 link(p,"Explore the mine","explore mine");
                 link(p,"Manage production","maker");
+                msg(p,"Front console • loom for supplies, crafter for prints, smithing table for factory stats.");
+                if(level>=5)msg(p,"/factory expand adds a production line for 25,000 coins. /factory auto toggles production.");
             }
         };
-        if(!renovate && n(plot(index)+"ready")==1){arrive.run();return;}
+        if(!renovate && n(plot(index)+"ready")==1 && n(plot(index)+"edition")==51){arrive.run();return;}
         msg(p,"Preparing factory "+(index+1)+"…");
         buildQueue.add(()->{
             blocksPending++;
-            city.build(index,level,skin,()->{
-                blocksPending--;for(int t=0;t<10;t++)if(db.getBoolean(key(id)+"mini."+t))city.mini(index,t);set(plot(index)+"ready",1);save();arrive.run();
+            city.build(index,level,skin,level>=5?1+n(key(id)+"lines"):0,()->{
+                blocksPending--;set(plot(index)+"edition",51);for(int t=0;t<10;t++)if(db.getBoolean(key(id)+"mini."+t))city.mini(index,t);set(plot(index)+"ready",1);save();arrive.run();
             },()->{blocksPending--;loading.remove(id);});
         });
     }
@@ -248,8 +310,11 @@ final class Tycoon implements Listener {
             UUID seller=UUID.fromString(owner);
             int price=n(key(seller)+"sale");
             if(price<=0 || seller.equals(id) || slot(seller)!=index || loading.contains(seller) || shop.busyId(seller)){msg(p,"Listing unavailable.");return;}
+            if(starter>=0 && (args.length<3 || !args[2].equals("confirm"))){
+                msg(p,"Trade your starter plot and its equipment plus "+price+" coins for plot "+(index+1)+". /factory buy "+(index+1)+" confirm");return;
+            }
             if(!charge(p,price))return;
-            for(String field:List.of("plot","tier","skin","nozzle","pet")){
+            for(String field:List.of("plot","tier","skin","nozzle","pet","lines")){
                 int old=n(k+field);
                 set(k+field,n(key(seller)+field));set(key(seller)+field,starter>=0?old:0);
             }
@@ -273,7 +338,7 @@ final class Tycoon implements Listener {
         if(action.equals("sell")){
             int price=number(args,1);
             if(price<1 || level<1 || shop.busyId(id)){msg(p,"Finish printing and upgrade once, then /factory sell <coins>.");return;}
-            set(k+"sale",price);msg(p,"Listed plot "+(slot(id)+1)+" for "+price+". /factory unlist to cancel.");return;
+            set(k+"sale",price);msg(p,"Sale includes the printer, installed lines, nozzle, trim and robot.");msg(p,"Listed plot "+(slot(id)+1)+" for "+price+". /factory unlist to cancel.");return;
         }
         if(action.equals("upgrade")){
             if(level==7){msg(p,"Top tier reached. /prestige");return;}
@@ -282,10 +347,22 @@ final class Tycoon implements Listener {
             msg(p,"Unlocked "+TIERS[level+1]);badge(id,"Printer "+TIERS[level+1]);
         }
         if(action.equals("paint"))set(k+"skin",(n(k+"skin")+1)%Math.max(1,n(k+"skins")+1));
+        if(action.equals("status")){
+            msg(p,TIERS[level]+" • Prestige "+prestige(id)+" • "+n(k+"runs")+"/25 prints • nozzle "+n(k+"nozzle")+"/5");
+            int t=n(k+"selected");
+            msg(p,MATERIAL[t]+" × "+n(k+"stock."+t)+" • "+(level>=5?1+n(k+"lines"):0)+" lines • "+(n(k+"auto")==1?"running":"paused"));
+            if(db.contains(k+"fault"))link(p,"Repair "+db.getString(k+"fault"),"fixprinter "+db.getString(k+"code"));
+            return;
+        }
+        if(action.equals("expand")){
+            if(level<5||n(k+"lines")>=2){msg(p,"H2C or higher required. Maximum three lines.");return;}
+            if(!charge(p,25000))return;
+            add(k+"lines",1);msg(p,"Installed line "+(1+n(k+"lines"))+".");
+        }
         if(action.equals("auto")){
             if(level<5){msg(p,"Upgrade to H2C for automatic production.");return;}
             set(k+"auto",1-n(k+"auto"));
-            msg(p,n(k+"auto")==1?"Automation on • one selected spool per minute online":"Automation off");return;
+            msg(p,n(k+"auto")==1?"Automation on • one selected spool per line per minute online":"Automation off");return;
         }
         if(action.equals("pet")){
             if(n(k+"pet")==0 && !charge(p,300))return;
@@ -299,13 +376,13 @@ final class Tycoon implements Listener {
         if(action.equals("prestige")){
             if(level<7 || n(k+"runs")<25){msg(p,"Reach Sigma Edition and finish 25 prints this cycle.");return;}
             if(args.length<2 || !args[1].equals("confirm")){msg(p,"/prestige confirm resets the printer and nozzle for a permanent speed and income bonus.");return;}
-            add(k+"prestige",1);set(k+"tier",0);set(k+"runs",0);set(k+"nozzle",0);
+            set(k+"auto",0);add(k+"prestige",1);set(k+"tier",0);set(k+"runs",0);set(k+"nozzle",0);
             add(k+"skins",1);badge(id,"Prestige "+prestige(id));
             msg(p,"Prestige "+prestige(id)+(prestige(id)==3?" • Customer contracts unlocked!":""));
         }
         level=tier(id);
         if(level<7)msg(p,"Next • "+TIERS[level+1]+" for "+COST[level+1]+" coins");
-        boolean rebuild=action.equals("upgrade")||action.equals("prestige")||action.equals("paint");
+        boolean rebuild=action.equals("expand")||action.equals("upgrade")||action.equals("prestige")||action.equals("paint");
         if(rebuild)set(plot(slot(id))+"ready",0);
         save();property(p,id,rebuild);
     }
@@ -365,7 +442,7 @@ final class Tycoon implements Listener {
                 if(t==9 && day()%7!=0){msg(p,"Seasonal crafting opens on Thursdays UTC.");return;}
                 if(!p.getInventory().containsAtLeast(new ItemStack(INPUT[t]),3)){msg(p,"Bring three "+INPUT[t]);return;}
                 p.getInventory().removeItem(new ItemStack(INPUT[t],3));add(stock,4);
-                milestones(p.getUniqueId(),"Crafted",add(k+"crafts",1));msg(p,"Made four "+MATERIAL[t]+" spools.");
+                challenge(p.getUniqueId(),4);milestones(p.getUniqueId(),"Crafted",add(k+"crafts",1));msg(p,"Made four "+MATERIAL[t]+" spools.");
             }
             case "buy" -> {
                 int amount=args.length>2?number(args,2):1;
@@ -409,7 +486,7 @@ final class Tycoon implements Listener {
     }
     void finished(UUID id,String model) {
         String k=key(id);
-        int runs=add(k+"runs",1);
+        challenge(id,0);int runs=add(k+"runs",1);
         milestones(id,"Prints",add(k+"printed",1));
         milestones(id,"Model "+model,add(k+"model."+model,1));
         int chosen=n(k+"selected");
@@ -452,7 +529,7 @@ final class Tycoon implements Listener {
         long now=System.currentTimeMillis();
         if(db.getLong(k+"deadline")<=now) {
             set(k+"client",List.of("Daniel","Maya","Priya","Kai","Ari").get(random.nextInt(5)));
-            set(k+"request",List.of("benchy","duck","gear","vase").get(random.nextInt(4)));
+            set(k+"request",List.of("benchy","duck","gear","vase","panda","spool","lighthouse").get(random.nextInt(7)));
             set(k+"remaining",2+random.nextInt(4));set(k+"deadline",now+900000);
         }
         msg(p,db.getString(k+"client")+" needs "+n(k+"remaining")+" × "+db.getString(k+"request")+" in "+(db.getLong(k+"deadline")-now)/1000+"s • 20,000 coins");
@@ -481,7 +558,7 @@ final class Tycoon implements Listener {
         int id=add("listing",1);
         String k="market."+id+".";
         set(k+"owner",p.getUniqueId().toString());set(k+"price",price);set(k+"kind",kind);
-        set(k+"material",material);set(k+"design",design);
+        set(k+"model",shop.latest(p.getUniqueId()));set(k+"material",material);set(k+"design",design);
         if(kind.equals("auction"))set(k+"ends",System.currentTimeMillis()+3600000);
         msg(p,"Listed #"+id+" • "+price+" coins");return true;
     }
@@ -500,7 +577,7 @@ final class Tycoon implements Listener {
             for(String item:entries){
                 String row="market."+item+".";
                 String kind=db.getString(row+"kind");
-                String label=kind.equals("spool")?MATERIAL[n(row+"material")]:kind;
+                String label=kind.equals("spool")?MATERIAL[n(row+"material")]:kind+" "+db.getString(row+"model","print");
                 lines.add("#"+item+" "+label+" • "+db.getString("players."+db.getString(row+"owner")+".name")+" • "+n(row+"price")+"c • "+n(row+"sales")+" sales");
             }
             int page=Math.max(index,1);
@@ -582,6 +659,7 @@ final class Tycoon implements Listener {
         int index=number(args,1);
         String k="entries."+index+".";
         if(action.equals("enter")){
+            if(!shop.latest(p.getUniqueId()).equals("custom")){msg(p,"Submit your own /print custom design before entering.");return;}
             if(db.getLong(key(p)+"entry")==week()){msg(p,"One entry each week.");return;}
             int model=snapshot(p);
             if(model==0)return;
@@ -613,7 +691,7 @@ final class Tycoon implements Listener {
         participants.add(p.getUniqueId());
         switch(place){
             case "mine" -> {city.visit(p,0,211,801);msg(p,"Tap crystals and copper to recover spools.");}
-            case "parkour" -> {city.visit(p,35,225,742);msg(p,"Follow the colours south to gold. /explore parkour retries.");}
+            case "parkour" -> {checkpoints.remove(p.getUniqueId());city.visit(p,35,225,742);msg(p,"Head south to gold. Emerald saves your progress. /explore parkour resets.");}
             case "boss" -> {city.visit(p,0,224,754);msg(p,"Tap the red core when it flashes. Match the lit pads to recharge.");}
             default -> {city.visit(p,0,224,739);msg(p,"Abandoned lab • tap four colour pads in order. Face south. Start with pad "+(1+(day()+n(key(p)+"puzzle")*3)%4)+" counting from the west. Secret passage to the northwest.");}
         }
@@ -639,13 +717,28 @@ final class Tycoon implements Listener {
     }
     private int nextEvent=1800;
     private final Set<UUID> fighters=new HashSet<>();
+    private int maxBoss,lastHit;
+    private final org.bukkit.boss.BossBar gauge=Bukkit.createBossBar("Extruder",org.bukkit.boss.BarColor.RED,org.bukkit.boss.BarStyle.SEGMENTED_10);
+    private void bossTick(){
+        if(boss>0 && clock-lastHit>90){fighters.clear();boss=0;}
+        if(boss<=0){gauge.removeAll();return;}
+        boolean hot=clock%6<3;
+        gauge.setColor(hot?org.bukkit.boss.BarColor.RED:org.bukkit.boss.BarColor.BLUE);
+        gauge.setTitle("Extruder • "+boss+"/"+maxBoss+" • "+(hot?"Tap the red core":"Cooling • charge at the pads"));
+        gauge.setProgress((double)boss/maxBoss);
+        for(Player p:Bukkit.getOnlinePlayers()){
+            Location l=p.getLocation();
+            if(l.getWorld()==city.world && Math.abs(l.getX())<18 && Math.abs(l.getZ()-758)<18 && l.getY()>=223)gauge.addPlayer(p);
+            else gauge.removePlayer(p);
+        }
+    }
     final Map<UUID,String> titles=new java.util.concurrent.ConcurrentHashMap<>();
     private void second(){
-        clock++;
+        clock++;bossTick();
         if(clock%5==0)save();
         if(clock%60==0){
             auctions();rollWeek();
-            if(today!=day()){today=day();city.parkour(today);set("courseDay",today);}
+            if(today!=day()){checkpoints.clear();today=day();city.parkour(today);set("courseDay",today);}
         }
         if(Bukkit.getOnlinePlayers().isEmpty())return;
         if(event<0 && --nextEvent<=0){startEvent();nextEvent=1800+random.nextInt(1201);}
@@ -659,13 +752,15 @@ final class Tycoon implements Listener {
             int x=l.getBlockX(),z=l.getBlockZ();
             String k=key(p);
             if(prestige(p.getUniqueId())>0) titles.put(p.getUniqueId(),title(p.getUniqueId()));
-            if(clock%60==0 && n(k+"auto")==1 && n(k+"tier")>=5 && n(k+"sale")==0 && !db.contains(k+"fault")){
+            if(Math.floorMod(clock+p.getUniqueId().hashCode(),60)==0 && slot(p.getUniqueId())>=0 && !loading.contains(p.getUniqueId()) && n(k+"auto")==1 && n(k+"tier")>=5 && n(k+"sale")==0 && !db.contains(k+"fault")){
                 int t=n(k+"selected");
-                if(n(k+"stock."+t)>0){
-                    add(k+"stock."+t,-1);
-                    int revenue=(100+40*t)*n(k+"tier")*(event==1?2:1);
+                int count=Math.min(n(k+"stock."+t),1+n(k+"lines"));
+                if(count>0){
+                    add(k+"stock."+t,-count);
+                    for(int i=0;i<count;i++)city.production(slot(p.getUniqueId()),i,t);
+                    int revenue=count*(100+40*t)*n(k+"tier")*(event==1?2:1);
                     pay(p.getUniqueId(),revenue);
-                    milestones(p.getUniqueId(),"Automatic batches",add(k+"batches",1));
+                    milestones(p.getUniqueId(),"Automatic batches",add(k+"batches",count));
                     msg(p,"Factory batch • +"+revenue+" coins • "+MATERIAL[t]);
                 }
             }
@@ -678,11 +773,7 @@ final class Tycoon implements Listener {
                 if(db.contains(k+"fault"))set(k+"recover",Math.min(db.getLong(k+"recover"),System.currentTimeMillis()+15000));
             }
             if(!participants.contains(p.getUniqueId()))continue;
-            if(x>=28 && x<=42 && z>=740 && z<=800 && l.getY()<224.9)city.visit(p,35,225,742);
             if(Math.abs(x)>72 || z<700 || z>860){participants.remove(p.getUniqueId());continue;}
-            if(z>=796 && z<=797 && x>=28 && x<=42 && l.getBlockY()==234 && l.clone().subtract(0,1,0).getBlock().getType()==Material.GOLD_BLOCK && n(k+"jump")!=day()){
-                set(k+"jump",day());pay(p.getUniqueId(),500);milestones(p.getUniqueId(),"Daily runs",add(k+"laps",1));msg(p,"Daily finish • +500 coins");
-            }
             if(event==0 && clock%4==0 && Math.abs(x)<16 && z<760){
                 p.spawnParticle(Particle.FALLING_SPORE_BLOSSOM,l.clone().add(0,3,0),15,2,1,2);
                 add(k+"stock."+random.nextInt(10),1);msg(p,"Caught a storm spool!");
@@ -693,6 +784,19 @@ final class Tycoon implements Listener {
         Player p=e.getPlayer();Block b=e.getClickedBlock();
         if(b==null || b.getWorld()!=city.world || e.getHand()!=EquipmentSlot.HAND || e.getAction()!=Action.RIGHT_CLICK_BLOCK || shop.busyId(p.getUniqueId()))return;
         int x=b.getX(),z=b.getZ(),y=b.getY();
+        int plot=slot(p.getUniqueId());
+        if(plot>=0 && z==District.z(plot)+12 && y==226 && !loading.contains(p.getUniqueId())){
+            int dx=x-District.x(plot);
+            if(dx==-8||dx==-6||dx==-4){
+                e.setCancelled(true);
+                Bukkit.getScheduler().runTask(plugin,()->{
+                    if(!p.isOnline()||shop.busyId(p.getUniqueId()))return;
+                    if(dx==-6)shop.command(p,"print",new String[0]);
+                    else command(p,dx==-8?"filament":"factory",dx==-8?new String[0]:new String[]{"status"});
+                });
+            }
+            return;
+        }
         if(Math.abs(x)>25 || z<727 || z>824 || y<210)return;
         e.setCancelled(true);
         String k=key(p);UUID id=p.getUniqueId();
@@ -700,28 +804,33 @@ final class Tycoon implements Listener {
             Material before=b.getType();b.setType(Material.DEEPSLATE,false);
             Bukkit.getScheduler().runTaskLater(plugin,()->{if(b.getType()==Material.DEEPSLATE)b.setType(before,false);},300);
             int t=random.nextInt(10);add(k+"stock."+t,1);msg(p,"+1 "+MATERIAL[t]);
-            milestones(id,"Mined",add(k+"mined",1));
+            challenge(id,1);milestones(id,"Mined",add(k+"mined",1));
         } else if(x==5 && z==731 && y==224 && n(k+"secret")!=day()){
-            set(k+"secret",day());add(k+"stock.8",4);badge(id,"Secret archive");msg(p,"Secret room • +4 glow");
+            challenge(id,6);set(k+"secret",day());add(k+"stock.8",4);badge(id,"Secret archive");msg(p,"Secret room • +4 glow");
         } else if(z>=750 && z<=751 && y==224 && x>=4 && x<=14 && (x-4)%3<2 && tap(p,250)){
             int progress=n(k+"puzzle");
             int expected=(int)((day()+progress*3)%4);
             int next=(x-4)/3==expected?progress+1:0;
             if(next==4){
-                next=0;add(k+"charge",1);badge(id,"Decoded");
+                challenge(id,2);next=0;add(k+"charge",1);badge(id,"Decoded");
                 if(event==3){marked.put(id,1);endEvent(true);}
                 msg(p,"Decoded • charged for the boss.");
             }
             set(k+"puzzle",next);msg(p,"Next pad from west • "+(1+(day()+next*3)%4));
         } else if(x==0 && z==758 && y==225 && tap(p,500)){
             if(b.getType()!=Material.REDSTONE_BLOCK){msg(p,"Wait for red.");return;}
-            if(boss<=0)boss=Math.max(10,participants.size()*3);
+            if(boss<=0){
+                int near=0;
+                for(Player nearby:city.world.getPlayers())if(nearby.getLocation().distanceSquared(b.getLocation())<324)near++;
+                maxBoss=boss=Math.max(10,near*4);
+            }
+            lastHit=clock;
             int hit=n(k+"charge")>0?5:1;
             if(hit==5)add(k+"charge",-1);
-            fighters.add(id);boss-=hit;msg(p,"Extruder core • "+Math.max(0,boss)+" HP");
+            challenge(id,3);fighters.add(id);boss-=hit;msg(p,"Extruder core • "+Math.max(0,boss)+" HP");
             if(boss<=0){
                 for(UUID fighter:fighters){pay(fighter,300);milestones(fighter,"Boss wins",add(key(fighter)+"kills",1));}
-                fighters.clear();city.world.spawnParticle(Particle.FIREWORK,b.getLocation(),80,2,2,2,.1);
+                gauge.removeAll();fighters.clear();city.world.spawnParticle(Particle.FIREWORK,b.getLocation(),80,2,2,2,.1);
             }
         } else if((event==4 && x==-12 && b.getType()==Material.GOLD_BLOCK) || (event==5 && b.getType()==Material.ORANGE_WOOL && z>=761 && z<=770)){
             b.setType(Material.AIR,false);marked.put(id,1);if(event==4 || ++team>=goal)endEvent(true);
@@ -730,6 +839,7 @@ final class Tycoon implements Listener {
     private void help(Player p){
         link(p,"Start or visit your workshop","factory");
         link(p,"Random daily supplies","daily");
+        link(p,"Today’s three challenges","challenges");
         link(p,"Recipes and stock","filament");
         link(p,"Print and earn","print");
         link(p,"Factories and designs","market");
@@ -739,7 +849,7 @@ final class Tycoon implements Listener {
         link(p,"Filament mine","explore mine");
         link(p,"Daily parkour","explore parkour");
         link(p,"Extruder boss","explore boss");
-        msg(p,"/factory visit <player> • /publish <coins> • /auction <coins> • /trending");
+        msg(p,"/factory status • /factory expand • /factory visit <player> • /publish <coins> • /auction <coins> • /trending");
         msg(p,"/factory upgrade • /factory sell <price> • /factory nozzle • /factory pet • /factory auto • /factory paint • /achievements • /prestige • /contract");
     }
     void command(Player p,String cmd,String[] args){
@@ -752,6 +862,7 @@ final class Tycoon implements Listener {
             case "factory" -> factory(p,action,args);
             case "prestige" -> factory(p,"prestige",new String[]{"prestige",action});
             case "daily" -> daily(p);
+            case "challenges" -> challenge(id,-1);
             case "filament" -> filament(p,args);
             case "contract" -> contract(p);
             case "fixprinter" -> repair(p,action);
