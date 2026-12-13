@@ -27,6 +27,10 @@ import static mc.bambu.Models.*;
 final class PrintShop implements Listener {
     static final UUID OWNER=UUID.fromString("c3976162-aab5-4cc6-85ad-70ae0ac5149b");
     private static final List<String> names=List.of("benchy","gear","vase","duck","custom","panda","lighthouse","spool");
+    static final int INSTANT=100;
+    static final int REWARD=10;
+    // Map each action to its inventory position. A negative slot hides that action.
+    private static final int[] starter={10,11,12,13,17,22,24,31,20,-1,-1,-1,-1,-1,-1,-1,14,15,16,-1};
     private static final int[] slots={10,11,12,13,14,16,20,22,24,28,29,30,31,32,33,34,38,39,40,42};
     private static final int[] awards={5,10,15,20,10,15,25,10};
     private static final List<Material> wheelColors=List.of(Material.LIME_CONCRETE,Material.CYAN_CONCRETE,
@@ -86,15 +90,15 @@ final class PrintShop implements Listener {
         ledger.set(id+".gift",plan);
         save();return true;
     }
-    private int score(UUID id) {return points.getOrDefault(id,0);}
+    int score(UUID id) {return points.getOrDefault(id,0);}
     private String rank(UUID id) {
         if(OWNER.equals(id)) return "Σ OWNER";
         String title=tycoon.titles.get(id);if(title!=null)return title;
         int n=score(id);
-        return n>=100?"Master":n>=60?"Engineer":n>=20?"Maker":"Apprentice";
+        return n>=INSTANT?"Master":n>=60?"Engineer":n>=20?"Maker":"Apprentice";
     }
     private String speed(UUID id) {
-        return score(id)>=100?"Instant":String.format(Locale.ROOT,"%.1fx",1+score(id)/10.0);
+        return score(id)>=INSTANT?"Instant":String.format(Locale.ROOT,"%.1fx",1+score(id)/10.0);
     }
 
     private final class Job {
@@ -157,7 +161,7 @@ final class PrintShop implements Listener {
                 return;
             }
             if(head!=null) head.setType(Material.AIR,false);
-            int count=instant||!rainbow && score(id)>=100?plan.size():rainbow?4:1+score(id)/10+tycoon.boost(id);
+            int count=instant||!rainbow && score(id)>=INSTANT?plan.size():rainbow?4:1+score(id)/10+tycoon.boost(id);
             int end=Math.min(plan.size(),cursor+Math.min(count,budget));
             while(cursor<end) {
                 Voxel v=plan.get(cursor++);
@@ -234,7 +238,8 @@ final class PrintShop implements Listener {
             plugin.getLogger().info("Demo finished "+job.model+" • "+job.cursor+" blocks");
         } else {
             String key=job.id+".points";
-            int total=ledger.getInt(key)+10;
+            int previous=ledger.getInt(key);
+            int total=previous+REWARD;
             ledger.set(key,total);
             ledger.set(job.id+".completed",ledger.getInt(job.id+".completed")+1);
             ledger.set(job.id+".latestModel",job.model);
@@ -242,12 +247,14 @@ final class PrintShop implements Listener {
             ledger.set(job.id+".job",null);
             save();
             points.put(job.id,total);
-            tycoon.finished(job.id,job.model);
+            tycoon.finished(job.id,job.model,previous);
             Player p=Bukkit.getPlayer(job.id);
             if(p!=null) {
                 restore(p);
                 p.sendMessage("§aPrint complete! +10 points • "+total+" total • "+speed(job.id));
-                p.sendMessage("Use /print again or /giftprint <player>.");
+                if(previous<INSTANT && total>=INSTANT)tycoon.unlocked(p);
+                else if(!tycoon.access(job.id))tycoon.progress(p);
+                else p.sendMessage("Use /print again or /giftprint <player>.");
                 p.playSound(p.getLocation(),Sound.ENTITY_PLAYER_LEVELUP,1,1);
             }
         }
@@ -297,7 +304,7 @@ final class PrintShop implements Listener {
         if(!replay && !names.contains(model)) {p.sendMessage("/print benchy | gear | vase | duck | panda | lighthouse | spool | custom");return;}
         if(!tycoon.ready(p))return;
         int bay=tycoon.bay(id);if(bay<0)bay=available();
-        if(bay<0) {p.sendMessage("Shared bays full. Claim a private printer with /factory.");return;}
+        if(bay<0) {p.sendMessage(tycoon.access(id)?"Shared bays full. Claim a private printer with /factory.":"All eight printers are busy. Explore with /print visit and try again shortly.");return;}
         boolean custom=model.equals("custom");
         int price=replay||custom||model.equals("benchy")||OWNER.equals(id)?0:5;
         if(price>0 && !economy.has(p,price)) {p.sendMessage("You need 5 coins. Use /wheel or print a free Benchy.");return;}
@@ -396,7 +403,9 @@ final class PrintShop implements Listener {
     }
 
     private void open(Player p) {
-        Inventory inv=Bukkit.createInventory(null,45,Component.text("BambuMC • Choose a print"));
+        boolean advanced=tycoon.access(p.getUniqueId());
+        int[] layout=advanced?slots:starter;
+        Inventory inv=Bukkit.createInventory(null,advanced?45:36,Component.text(advanced?"BambuMC • Choose a print":"BambuMC • Shared printers"));
         Material[] icons={Material.OAK_BOAT,Material.COPPER_BLOCK,Material.FLOWER_POT,Material.YELLOW_DYE,
                 Material.CRAFTING_TABLE,Material.COMPASS,Material.SUNFLOWER,Material.GOLD_INGOT,Material.MAP,
                 Material.BLAST_FURNACE,Material.CHEST,Material.STRING,Material.EMERALD,
@@ -405,13 +414,20 @@ final class PrintShop implements Listener {
                 "Custom design • Free","Visit the workshops","Hourly wheel","Wallet & speed","Visit print farm",
                 "Personal factory","Daily bundle","Filament supplies","Marketplace",
                 "Weekly contest","Explore the lab","All maker activities","Panda • 5 coins","Lighthouse • 5 coins","Rainbow spool • 5 coins","Daily challenges"};
-        for(int i=0;i<slots.length;i++) {
+        if(!advanced){
+            labels[5]="Explore the map";
+            labels[7]=score(p.getUniqueId())+"/100 • Instant printing";
+            labels[8]="Visit the eight printers";
+        }
+        for(int i=0;i<layout.length;i++) {
+            if(layout[i]<0)continue;
             ItemStack item=new ItemStack(icons[i]);
             ItemMeta meta=item.getItemMeta();
             meta.displayName(Component.text(labels[i]));
             if(i<5 || i>=16 && i<=18) meta.lore(List.of(Component.text("Finish to earn 10 points")));
+            if(!advanced && i==7)meta.lore(List.of(Component.text(tycoon.remaining(p.getUniqueId())),Component.text("Click for wallet and speed")));
             item.setItemMeta(meta);
-            inv.setItem(slots[i],item);
+            inv.setItem(layout[i],item);
         }
         p.openInventory(inv);
         menus.put(p.getUniqueId(),inv);
@@ -420,6 +436,7 @@ final class PrintShop implements Listener {
         UUID id=p.getUniqueId();
         Job job=active.get(id);
         p.sendMessage("§a"+rank(id)+" • "+score(id)+" points • "+speed(id)+" • "+economy.getBalance(p)+" coins");
+        if(!tycoon.access(id))tycoon.progress(p);
         if(job!=null) p.sendMessage("Bay "+(job.bay+1)+" • "+(job.plan==null?"Editing • /print submit":job.cursor+"/"+job.plan.size()));
     }
     void command(Player p,String command,String[] args) {
@@ -490,7 +507,9 @@ final class PrintShop implements Listener {
         Inventory inv=menus.get(p.getUniqueId());
         if(inv==null || inv!=e.getView().getTopInventory()) return;
         e.setCancelled(true);
-        for(int i=0;i<slots.length;i++) if(slots[i]==e.getRawSlot()) {
+        int[] layout=inv.getSize()==36?starter:slots;
+        if(e.getRawSlot()<0)return;
+        for(int i=0;i<layout.length;i++) if(layout[i]==e.getRawSlot()) {
             int choice=i;
             Bukkit.getScheduler().runTask(plugin,()->{
                 if(!p.isOnline() || menus.get(p.getUniqueId())!=inv || busy(p)) return;
@@ -687,6 +706,7 @@ final class PrintShop implements Listener {
                 ledger.set(id+".points",total);
                 save();
                 target.sendMessage("+"+amount+" print points");
+                if(total-amount<INSTANT && total>=INSTANT)tycoon.unlocked(target);
                 p.sendMessage("Awarded "+amount+" to "+target.getName());
             }
             case "raincoins" -> {

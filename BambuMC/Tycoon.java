@@ -242,9 +242,46 @@ final class Tycoon implements Listener {
             }
         },5,5);
     }
-    @EventHandler public void join(PlayerJoinEvent e){
-        Player p=e.getPlayer();
+    private static final Set<String> FACTORY_COMMANDS=Set.of("factory","prestige","maker","contract","fixprinter");
+    @EventHandler public void suggestions(PlayerCommandSendEvent event){
+        if(!access(event.getPlayer().getUniqueId()))
+            event.getCommands().removeIf(name->FACTORY_COMMANDS.contains(name.startsWith("bambumc:")?name.substring(8):name));
+    }
+    boolean access(UUID id){
+        return shop.score(id)>=PrintShop.INSTANT || slot(id)>=0 || prestige(id)>0 || db.getBoolean(key(id)+"legacy");
+    }
+    String remaining(UUID id){
+        int left=Math.max(0,PrintShop.INSTANT-shop.score(id));
+        int prints=(left+PrintShop.REWARD-1)/PrintShop.REWARD;
+        return prints+(prints==1?" more print":" more prints")+" to unlock Instant and a factory";
+    }
+    void progress(Player p){
+        link(p,remaining(p.getUniqueId()),"print");
+    }
+    void unlocked(Player p){
+        Bukkit.getScheduler().runTask(plugin,()->{if(p.isOnline())p.updateCommands();});
+        p.sendMessage("§6★ Instant printing unlocked! §fYour models now finish instantly.");
+        if(slot(p.getUniqueId())<0)link(p,"Claim a free A1 Mini factory","factory");
+        else link(p,"Return to your factory","factory");
+        link(p,"Check supplies and recipes","filament");
+        link(p,"See all unlocked commands","maker");
+    }
+    void welcome(Player p){
         account(p);
+        UUID id=p.getUniqueId();
+        if(slot(id)>=0 && shop.score(id)<PrintShop.INSTANT)set(key(id)+"legacy",true);
+        if(!access(id)){
+            link(p,"Choose a model • Benchy is free","print");
+            link(p,"Explore the map","print visit");
+            msg(p,shop.score(id)+"/100 points • +10 per print • "+remaining(id));
+            return;
+        }
+        if(slot(id)<0){
+            link(p,"Claim a free A1 Mini factory","factory");
+            link(p,"Print or explore","print");
+            link(p,"Factory commands","maker");
+            return;
+        }
         if(n(key(p)+"day")!=day()) link(p,"Claim your rotating bundle","daily");
         link(p,"Factory, contests and exploration","maker");
     }
@@ -266,6 +303,7 @@ final class Tycoon implements Listener {
             if(p.getUniqueId().equals(id)){
                 link(p,"Choose a model","print");
                 link(p,"Explore the mine","explore mine");
+                link(p,"Check your printer and stock","factory status");
                 link(p,"Manage production","maker");
                 msg(p,"Front console • loom for supplies, crafter for prints, smithing table for factory stats.");
                 if(level>=5)msg(p,"/factory expand adds a production line for 25,000 coins. /factory auto toggles production.");
@@ -471,6 +509,7 @@ final class Tycoon implements Listener {
     }
     boolean ready(Player p) {
         if(loading.contains(p.getUniqueId())){msg(p,"Wait for your factory to open.");return false;}
+        if(slot(p.getUniqueId())<0)return true;
         if(slot(p.getUniqueId())>=0 && n(plot(slot(p.getUniqueId()))+"ready")==0){
             property(p,p.getUniqueId(),false);
             msg(p,"Use /print once your factory opens.");return false;
@@ -484,8 +523,14 @@ final class Tycoon implements Listener {
         }
         return true;
     }
-    void finished(UUID id,String model) {
+    void finished(UUID id,String model,int previous) {
         String k=key(id);
+        if(slot(id)<0 && previous<PrintShop.INSTANT && !db.getBoolean(k+"legacy") && prestige(id)==0){
+            // Shared training jobs never consume spools, jam, or count toward a factory cycle.
+            pay(id,5);
+            save();
+            return;
+        }
         challenge(id,0);int runs=add(k+"runs",1);
         milestones(id,"Prints",add(k+"printed",1));
         milestones(id,"Model "+model,add(k+"model."+model,1));
@@ -570,7 +615,7 @@ final class Tycoon implements Listener {
             List<String> lines=new ArrayList<>();
             for(String seller:keys("players")){
                 String s="players."+seller+".";
-                if(n(s+"sale")>0)lines.add("Factory "+n(s+"plot")+" • "+TIERS[n(s+"tier")]+" • "+n(s+"sale")+"c • /factory buy "+n(s+"plot"));
+                if(access(id) && n(s+"sale")>0)lines.add("Factory "+n(s+"plot")+" • "+TIERS[n(s+"tier")]+" • "+n(s+"sale")+"c • /factory buy "+n(s+"plot"));
             }
             List<String> entries=new ArrayList<>(keys("market"));
             if(trending)entries.sort(Comparator.comparingInt(s->-n("market."+s+".sales")));
@@ -764,7 +809,7 @@ final class Tycoon implements Listener {
                     msg(p,"Factory batch • +"+revenue+" coins • "+MATERIAL[t]);
                 }
             }
-            if(db.contains(k+"fault") && System.currentTimeMillis()>=db.getLong(k+"recover")){
+            if(slot(p.getUniqueId())>=0 && db.contains(k+"fault") && System.currentTimeMillis()>=db.getLong(k+"recover")){
                 set(k+"fault",null);set(k+"code",null);msg(p,"Printer ready.");
             }
             if(n(k+"pet")==1){
@@ -849,11 +894,16 @@ final class Tycoon implements Listener {
         link(p,"Filament mine","explore mine");
         link(p,"Daily parkour","explore parkour");
         link(p,"Extruder boss","explore boss");
+        link(p,"View printer and stock","factory status");
         msg(p,"/factory status • /factory expand • /factory visit <player> • /publish <coins> • /auction <coins> • /trending");
         msg(p,"/factory upgrade • /factory sell <price> • /factory nozzle • /factory pet • /factory auto • /factory paint • /achievements • /prestige • /contract");
     }
     void command(Player p,String cmd,String[] args){
         UUID id=p.getUniqueId();
+        if(!access(id) && FACTORY_COMMANDS.contains(cmd)){
+            msg(p,"Use the eight shared printers until 100 points. You have "+shop.score(id)+".");
+            progress(p);return;
+        }
         if(shop.busyId(id)){msg(p,"Finish your print first.");return;}
         String action=args.length==0?"":args[0].toLowerCase(Locale.ROOT);
         String k=key(p);

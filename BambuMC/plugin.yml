@@ -1,5 +1,5 @@
 name: BambuMC
-version: '5.1'
+version: '5.2'
 main: mc.bambu.BambuMC
 api-version: '26.4'
 depend: [Essentials, Vault, TAB]
@@ -9,7 +9,7 @@ commands:
   maker:
     description: BambuMC maker
   factory:
-    description: BambuMC factory
+    description: Claim a factory after unlocking Instant at 100 points
   prestige:
     description: BambuMC prestige
   daily:

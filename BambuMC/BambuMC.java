@@ -274,7 +274,7 @@ public final class BambuMC extends JavaPlugin implements Listener {
         Player p=e.getPlayer();
         if(!ready) { p.kick(Component.text("BambuMC is building the workshops. Rejoin shortly.")); return; }
         if (!p.hasPlayedBefore()) hub(p);
-        p.sendMessage("§aBambuMC §f• /factory to start • /daily for supplies • /print visit for trails");
+        shop.tycoon.welcome(p);
     }
 
     @EventHandler public void interact(PlayerInteractEvent e) {
