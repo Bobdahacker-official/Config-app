@@ -25,7 +25,6 @@ final class Tycoon implements Listener {
     static final String[] RANK={"Hobbyist","Maker","Engineer","Manufacturer","Industrialist","Print Legend"};
     static final String[] THEMES={"Functional","Vehicles","Miniatures","Multicolour","Inventions"};
     static final String[] EVENTS={"Filament Storm","Double Production","Mega Benchy","Factory Blackout","Golden Spool","Spaghetti Disaster","Mystery Shipment"};
-    static final String[] FAULT={"AMS jam","Bed adhesion","Spaghetti","Calibration","Runout"};
     private final YamlConfiguration db=new YamlConfiguration();
     private final Path file;
     private final Economy money;
@@ -139,7 +138,7 @@ final class Tycoon implements Listener {
         String k=key(p)+"credit";
         int amount=n(k);
         if(amount>0 && money.depositPlayer(p,amount).transactionSuccess()){
-            set(k,0);msg(p,"+"+amount+" coins collected.");
+            set(k,0);p.sendActionBar(Component.text("+"+amount+" coins"));
         }
     }
     private void pay(UUID id,int amount){
@@ -260,30 +259,15 @@ final class Tycoon implements Listener {
     }
     void unlocked(Player p){
         Bukkit.getScheduler().runTask(plugin,()->{if(p.isOnline())p.updateCommands();});
-        p.sendMessage("§6★ Instant printing unlocked! §fYour models now finish instantly.");
-        if(slot(p.getUniqueId())<0)link(p,"Claim a free A1 Mini factory","factory");
-        else link(p,"Return to your factory","factory");
-        link(p,"Check supplies and recipes","filament");
-        link(p,"See all unlocked commands","maker");
+        link(p,"Instant printing unlocked • optional factory","factory");
     }
     void welcome(Player p){
         account(p);
         UUID id=p.getUniqueId();
         if(slot(id)>=0 && shop.score(id)<PrintShop.INSTANT)set(key(id)+"legacy",true);
-        if(!access(id)){
-            link(p,"Choose a model • Benchy is free","print");
-            link(p,"Explore the map","print visit");
-            msg(p,shop.score(id)+"/100 points • +10 per print • "+remaining(id));
-            return;
-        }
-        if(slot(id)<0){
-            link(p,"Claim a free A1 Mini factory","factory");
-            link(p,"Print or explore","print");
-            link(p,"Factory commands","maker");
-            return;
-        }
-        if(n(key(p)+"day")!=day()) link(p,"Claim your rotating bundle","daily");
-        link(p,"Factory, contests and exploration","maker");
+        String k=key(id);
+        if(db.contains(k+"fault")){set(k+"fault",null);set(k+"recover",null);set(k+"code",null);}
+        link(p,"Choose a print or explore the workshops","print");
     }
     @EventHandler public void leave(PlayerQuitEvent e){
         UUID id=e.getPlayer().getUniqueId();
@@ -299,9 +283,9 @@ final class Tycoon implements Listener {
             loading.remove(id);
             if(!p.isOnline() || slot(id)!=index || shop.busyId(p.getUniqueId()))return;
             city.visit(p,District.x(index),225,District.z(index)+13);
-            msg(p,"Plot "+(index+1)+" • "+TIERS[level]+" • /factory upgrade • /filament • /print");
+            msg(p,"Plot "+(index+1)+" • "+TIERS[level]+" • /factory upgrade • /filament • /factory print");
             if(p.getUniqueId().equals(id)){
-                link(p,"Choose a model","print");
+                link(p,"Choose a private print","factory print");
                 link(p,"Explore the mine","explore mine");
                 link(p,"Check your printer and stock","factory status");
                 link(p,"Manage production","maker");
@@ -335,6 +319,10 @@ final class Tycoon implements Listener {
     String title(UUID id){return RANK[Math.min(5,tier(id)*5/7+prestige(id))];}
     private void factory(Player p,String action,String[] args) {
         UUID id=p.getUniqueId();String k=key(id);
+        if(action.equals("print")){
+            if(slot(id)<0){link(p,"Claim your free A1 Mini first","factory");return;}
+            shop.personal(p,args.length>1?args[1].toLowerCase(Locale.ROOT):"");return;
+        }
         if(action.equals("visit")){
             Player target=args.length>1?Bukkit.getPlayerExact(args[1]):null;
             if(target==null)msg(p,"/factory visit <online player>");else property(p,target.getUniqueId(),false);
@@ -389,7 +377,7 @@ final class Tycoon implements Listener {
             msg(p,TIERS[level]+" • Prestige "+prestige(id)+" • "+n(k+"runs")+"/25 prints • nozzle "+n(k+"nozzle")+"/5");
             int t=n(k+"selected");
             msg(p,MATERIAL[t]+" × "+n(k+"stock."+t)+" • "+(level>=5?1+n(k+"lines"):0)+" lines • "+(n(k+"auto")==1?"running":"paused"));
-            if(db.contains(k+"fault"))link(p,"Repair "+db.getString(k+"fault"),"fixprinter "+db.getString(k+"code"));
+
             return;
         }
         if(action.equals("expand")){
@@ -450,7 +438,7 @@ final class Tycoon implements Listener {
         if(db.contains(k))return;
         set(k,true);
         Player p=Bukkit.getPlayer(id);
-        if(p!=null)msg(p,"Achievement • "+title);
+        if(p!=null)p.sendActionBar(Component.text("Achievement • "+title));
     }
     private void milestones(UUID id,String title,int value) {
         for(int goal:new int[]{1,3,5,10,20,35,50,75,100,150,200,300,500,750,1000})
@@ -494,42 +482,29 @@ final class Tycoon implements Listener {
             }
         }
     }
-    private void repair(Player p,String action){
-        String k=key(p);
-        String code=db.getString(k+"code","");
-        if(code.isEmpty()){msg(p,"Printer calibrated.");return;}
-        if(!action.equals(code)){msg(p,"Match the calibration code • /fixprinter "+code);return;}
-        set(k+"fault",null);set(k+"code",null);add(k+"scrap",2);
-        milestones(p.getUniqueId(),"Repairs",add(k+"repairs",1));msg(p,"Recovered two scraps. /filament recycle");
-    }
-    private void fault(UUID id,int mode) {
-        String k=key(id);
-        set(k+"fault",FAULT[mode]);set(k+"code",Integer.toString(100+random.nextInt(900)));
-        set(k+"recover",System.currentTimeMillis()+120000);
-    }
     boolean ready(Player p) {
         if(loading.contains(p.getUniqueId())){msg(p,"Wait for your factory to open.");return false;}
         if(slot(p.getUniqueId())<0)return true;
         if(slot(p.getUniqueId())>=0 && n(plot(slot(p.getUniqueId()))+"ready")==0){
             property(p,p.getUniqueId(),false);
-            msg(p,"Use /print once your factory opens.");return false;
+            msg(p,"Use /factory print once your factory opens.");return false;
         }
         if(OwnerPanel.owner(p))return true;
         String k=key(p);
         if(n(k+"sale")>0){msg(p,"/factory unlist to resume printing.");return false;}
-        if(db.contains(k+"fault")){
-            if(System.currentTimeMillis()>=db.getLong(k+"recover")) {set(k+"fault",null);set(k+"code",null);}
-            else {msg(p,db.getString(k+"fault")+" • /fixprinter "+db.getString(k+"code")+" or wait two minutes.");return false;}
-        }
         return true;
     }
-    void finished(UUID id,String model,int previous) {
+    void finished(UUID id,String model,int previous,boolean personal) {
         String k=key(id);
-        if(slot(id)<0 && previous<PrintShop.INSTANT && !db.getBoolean(k+"legacy") && prestige(id)==0){
-            // Shared training jobs never consume spools, jam, or count toward a factory cycle.
-            pay(id,5);
-            save();
-            return;
+        if(event==2 || event==6 && model.equals(mystery)){
+            marked.put(id,1);team++;
+            if(event==2)giantStep(team);
+            if(team>=goal)endEvent(true);
+        }
+        if(!personal){
+            if(previous<PrintShop.INSTANT)pay(id,5);
+            if(db.getLong(k+"challenge.date")==day())challenge(id,0);
+            save();return;
         }
         challenge(id,0);int runs=add(k+"runs",1);
         milestones(id,"Prints",add(k+"printed",1));
@@ -543,25 +518,15 @@ final class Tycoon implements Listener {
             profit=(int)Math.min(100000, (100+40*t)*(1+tier(id)*tier(id))*(1+.15*prestige(id))*(event==1?2:1));
             pay(id,profit);
             badge(id,"Printed "+MATERIAL[t]);
-            if(n(k+"stock."+t)==0 && !id.equals(PrintShop.OWNER))fault(id,4);
+            if(runs%3==0)add(k+"scrap",1);
             if(!db.contains(k+"mini."+t)){
                 set(k+"mini."+t,true);
                 badge(id,"Miniature "+MATERIAL[t]);
                 if(slot(id)>=0)city.mini(slot(id),t);
             }
         }
-        if(runs%13==0 && !id.equals(PrintShop.OWNER) && !db.contains(k+"fault"))fault(id,random.nextInt(4));
-        if(event==2 || event==6 && model.equals(mystery)){
-            marked.put(id,1);
-            team++;
-            if(event==2)giantStep(team);
-            if(team>=goal)endEvent(true);
-        }
         Player p=Bukkit.getPlayer(id);
-        if(p!=null){
-            msg(p,loaded?"Production +"+profit+" coins • "+MATERIAL[t]:"Free practice • craft filament for production income.");
-            if(db.contains(k+"fault"))msg(p,db.getString(k+"fault")+" • /fixprinter "+db.getString(k+"code"));
-        }
+        if(p!=null && !loaded)p.sendActionBar(Component.text("Practice print • load filament to earn coins"));
         if(prestige(id)>=3 && db.getLong(k+"deadline")>System.currentTimeMillis() && model.equals(db.getString(k+"request")) && add(k+"remaining",-1)==0){
             set(k+"deadline",0);pay(id,20000);milestones(id,"Contracts",add(k+"orders",1));
             if(p!=null)msg(p,"Order delivered • 20,000 coins.");
@@ -694,7 +659,7 @@ final class Tycoon implements Listener {
             city.box(-38,232,-14,-22,232,2,Material.SEA_LANTERN);
             display(model,-30,233,-6);
             pay(id,50000);badge(id,"Weekly winner");
-            Bukkit.broadcast(Component.text("Print of the week • "+db.getString(key(id)+"name")));
+            notice(Component.text("Print of the week • "+db.getString(key(id)+"name")));
         }
         set("entries",null);set("week",week());save();
     }
@@ -741,13 +706,19 @@ final class Tycoon implements Listener {
             default -> {city.visit(p,0,224,739);msg(p,"Abandoned lab • tap four colour pads in order. Face south. Start with pad "+(1+(day()+n(key(p)+"puzzle")*3)%4)+" counting from the west. Secret passage to the northwest.");}
         }
     }
+    private void notice(Component text){
+        for(UUID id:participants){
+            Player p=Bukkit.getPlayer(id);
+            if(p!=null)p.sendActionBar(text);
+        }
+    }
     private void startEvent(){
         int last=n("lastEvent");
         do {event=random.nextInt(EVENTS.length);} while(event==last);
         set("lastEvent",event);
         team=0;goal=Math.max(3,Bukkit.getOnlinePlayers().size());remaining=600;
         marked.clear();
-        Bukkit.broadcast(Component.text(EVENTS[event]+" has started • /event"));
+        notice(Component.text(EVENTS[event]+" has started • /event"));
         if(event==2)city.box(-16,227,767,17,256,784,Material.AIR);
         if(event==6)mystery=List.of("duck","gear","benchy","vase").get(random.nextInt(4));
         if(event==4)city.put(-12,224,742+random.nextInt(12),Material.GOLD_BLOCK);
@@ -757,7 +728,7 @@ final class Tycoon implements Listener {
         if(won) for(UUID id:marked.keySet())pay(id,1000);
         if(event==5)city.box(-17,224,761,-2,224,770,Material.AIR);
         if(event==4)for(int z=742;z<754;z++)if(city.world.getBlockAt(-12,224,z).getType()==Material.GOLD_BLOCK)city.put(-12,224,z,Material.AIR);
-        Bukkit.broadcast(Component.text(EVENTS[event]+(won?" completed!":" finished.")));
+        notice(Component.text(EVENTS[event]+(won?" completed!":" finished.")));
         event=-1;marked.clear();
     }
     private int nextEvent=1800;
@@ -797,7 +768,7 @@ final class Tycoon implements Listener {
             int x=l.getBlockX(),z=l.getBlockZ();
             String k=key(p);
             if(prestige(p.getUniqueId())>0) titles.put(p.getUniqueId(),title(p.getUniqueId()));
-            if(Math.floorMod(clock+p.getUniqueId().hashCode(),60)==0 && slot(p.getUniqueId())>=0 && !loading.contains(p.getUniqueId()) && n(k+"auto")==1 && n(k+"tier")>=5 && n(k+"sale")==0 && !db.contains(k+"fault")){
+            if(Math.floorMod(clock+p.getUniqueId().hashCode(),60)==0 && slot(p.getUniqueId())>=0 && !loading.contains(p.getUniqueId()) && n(k+"auto")==1 && n(k+"tier")>=5 && n(k+"sale")==0){
                 int t=n(k+"selected");
                 int count=Math.min(n(k+"stock."+t),1+n(k+"lines"));
                 if(count>0){
@@ -806,16 +777,13 @@ final class Tycoon implements Listener {
                     int revenue=count*(100+40*t)*n(k+"tier")*(event==1?2:1);
                     pay(p.getUniqueId(),revenue);
                     milestones(p.getUniqueId(),"Automatic batches",add(k+"batches",count));
-                    msg(p,"Factory batch • +"+revenue+" coins • "+MATERIAL[t]);
+
                 }
-            }
-            if(slot(p.getUniqueId())>=0 && db.contains(k+"fault") && System.currentTimeMillis()>=db.getLong(k+"recover")){
-                set(k+"fault",null);set(k+"code",null);msg(p,"Printer ready.");
             }
             if(n(k+"pet")==1){
                 follow(p);
                 p.spawnParticle(Particle.END_ROD,l.clone().add(1,1,0),4,.15,.15,.15,.01);
-                if(db.contains(k+"fault"))set(k+"recover",Math.min(db.getLong(k+"recover"),System.currentTimeMillis()+15000));
+
             }
             if(!participants.contains(p.getUniqueId()))continue;
             if(Math.abs(x)>72 || z<700 || z>860){participants.remove(p.getUniqueId());continue;}
@@ -836,7 +804,7 @@ final class Tycoon implements Listener {
                 e.setCancelled(true);
                 Bukkit.getScheduler().runTask(plugin,()->{
                     if(!p.isOnline()||shop.busyId(p.getUniqueId()))return;
-                    if(dx==-6)shop.command(p,"print",new String[0]);
+                    if(dx==-6)shop.personal(p,"");
                     else command(p,dx==-8?"filament":"factory",dx==-8?new String[0]:new String[]{"status"});
                 });
             }
@@ -886,7 +854,7 @@ final class Tycoon implements Listener {
         link(p,"Random daily supplies","daily");
         link(p,"Today’s three challenges","challenges");
         link(p,"Recipes and stock","filament");
-        link(p,"Print and earn","print");
+        link(p,"Print and earn","factory print");
         link(p,"Factories and designs","market");
         link(p,"Weekly vote","contest");
         link(p,"Community event","event");
@@ -915,7 +883,7 @@ final class Tycoon implements Listener {
             case "challenges" -> challenge(id,-1);
             case "filament" -> filament(p,args);
             case "contract" -> contract(p);
-            case "fixprinter" -> repair(p,action);
+            case "fixprinter" -> msg(p,"Printers no longer need repairs.");
             case "publish","sellprint","auction" -> list(p,cmd.equals("auction")?"auction":"design",number(args,0),0);
             case "market","trending" -> market(p,args,cmd.equals("trending"));
             case "contest" -> contest(p,args);

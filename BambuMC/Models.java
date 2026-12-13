@@ -115,6 +115,34 @@ final class Models {
         box(-5,0,-3,5,0,-2,Material.BLACK_CONCRETE);
         box(-5,0,2,5,0,3,Material.BLACK_CONCRETE);
     }
+    private void cactus(){
+        box(-3,0,-3,3,3,3,Material.ORANGE_CONCRETE);
+        box(-4,4,-4,4,4,4,Material.ORANGE_CONCRETE);
+        box(-3,4,-3,3,4,3,Material.BLACK_CONCRETE);
+        box(-1,5,-1,1,12,1,Material.LIME_CONCRETE);
+        for(int d:new int[]{-1,1}){
+            int y=d<0?7:9;
+            box(Math.min(0,4*d),y,-1,Math.max(0,4*d),y+1,1,Material.LIME_CONCRETE);
+            box(4*d-1,y,-1,4*d+1,y+3,1,Material.LIME_CONCRETE);
+        }
+        box(-1,13,0,1,13,0,Material.MAGENTA_CONCRETE);
+        box(0,13,-1,0,13,1,Material.MAGENTA_CONCRETE);
+        set(0,14,0,Material.YELLOW_CONCRETE);
+    }
+    private void camera(){
+        box(-6,0,-3,6,7,2,Material.BLACK_CONCRETE);
+        box(-6,6,-3,6,7,2,Material.WHITE_CONCRETE);
+        box(-2,8,-2,2,9,1,Material.BLACK_CONCRETE);
+        box(-1,8,1,1,8,1,Material.YELLOW_CONCRETE);
+        box(4,8,-1,5,8,0,Material.RED_CONCRETE);
+        box(-4,1,-3,3,5,-3,Material.CYAN_CONCRETE);
+        for(int x=-3;x<=3;x++)for(int y=-3;y<=3;y++){
+            int d=x*x+y*y;
+            if(d>10)continue;
+            box(x,y+3,3,x,y+3,6,d>6?Material.BLACK_CONCRETE:d>3?Material.WHITE_CONCRETE:Material.BLUE_CONCRETE);
+        }
+        set(-1,4,6,Material.CYAN_CONCRETE);
+    }
     static List<Voxel> make(String name) {
         Models model=new Models();
         switch(name) {
@@ -125,6 +153,8 @@ final class Models {
             case "panda" -> model.panda();
             case "lighthouse" -> model.lighthouse();
             case "spool" -> model.spool();
+            case "camera" -> model.camera();
+            case "cactus" -> model.cactus();
             default -> throw new IllegalArgumentException(name);
         }
         return List.copyOf(model.cells.values());

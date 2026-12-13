@@ -1,5 +1,5 @@
 name: BambuMC
-version: '5.2'
+version: '5.3'
 main: mc.bambu.BambuMC
 api-version: '26.4'
 depend: [Essentials, Vault, TAB]

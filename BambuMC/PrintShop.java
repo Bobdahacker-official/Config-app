@@ -26,12 +26,12 @@ import static mc.bambu.Models.*;
 
 final class PrintShop implements Listener {
     static final UUID OWNER=UUID.fromString("c3976162-aab5-4cc6-85ad-70ae0ac5149b");
-    private static final List<String> names=List.of("benchy","gear","vase","duck","custom","panda","lighthouse","spool");
+    private static final List<String> names=List.of("benchy","gear","vase","duck","custom","panda","lighthouse","spool","cactus","camera");
     static final int INSTANT=100;
     static final int REWARD=10;
-    // Map each action to its inventory position. A negative slot hides that action.
-    private static final int[] starter={10,11,12,13,17,22,24,31,20,-1,-1,-1,-1,-1,-1,-1,14,15,16,-1};
-    private static final int[] slots={10,11,12,13,14,16,20,22,24,28,29,30,31,32,33,34,38,39,40,42};
+    private static final int[] slots={10,11,12,13,14,16,20,22,24,31};
+    private static final int[] options={10,11,12,13,14,15,16,22};
+    private static final String[] actions={"factory","factory print","factory status","filament","market","daily","maker","print"};
     private static final int[] awards={5,10,15,20,10,15,25,10};
     private static final List<Material> wheelColors=List.of(Material.LIME_CONCRETE,Material.CYAN_CONCRETE,
         Material.ORANGE_CONCRETE,Material.MAGENTA_CONCRETE,Material.RED_CONCRETE,
@@ -161,7 +161,7 @@ final class PrintShop implements Listener {
                 return;
             }
             if(head!=null) head.setType(Material.AIR,false);
-            int count=instant||!rainbow && score(id)>=INSTANT?plan.size():rainbow?4:1+score(id)/10+tycoon.boost(id);
+            int count=instant||!rainbow && score(id)>=INSTANT?plan.size():rainbow?4:1+score(id)/10+(bay>=8?tycoon.boost(id):0);
             int end=Math.min(plan.size(),cursor+Math.min(count,budget));
             while(cursor<end) {
                 Voxel v=plan.get(cursor++);
@@ -247,14 +247,12 @@ final class PrintShop implements Listener {
             ledger.set(job.id+".job",null);
             save();
             points.put(job.id,total);
-            tycoon.finished(job.id,job.model,previous);
+            tycoon.finished(job.id,job.model,previous,job.bay>=8);
             Player p=Bukkit.getPlayer(job.id);
             if(p!=null) {
                 restore(p);
                 p.sendMessage("§aPrint complete! +10 points • "+total+" total • "+speed(job.id));
                 if(previous<INSTANT && total>=INSTANT)tycoon.unlocked(p);
-                else if(!tycoon.access(job.id))tycoon.progress(p);
-                else p.sendMessage("Use /print again or /giftprint <player>.");
                 p.playSound(p.getLocation(),Sound.ENTITY_PLAYER_LEVELUP,1,1);
             }
         }
@@ -292,7 +290,8 @@ final class PrintShop implements Listener {
         }
         return -1;
     }
-    private void begin(Player p,String model,boolean instant) {
+    private void begin(Player p,String model,boolean instant) {begin(p,model,instant,false);}
+    private void begin(Player p,String model,boolean instant,boolean personal) {
         UUID id=p.getUniqueId();
         if(active.containsKey(id)) {p.sendMessage("Your bay is busy. Use /print status.");return;}
         boolean replay=model.equals("again") || model.equals("gift");
@@ -301,10 +300,10 @@ final class PrintShop implements Listener {
             stored=ledger.getStringList(id+(model.equals("gift")?".gift":".last")).stream().map(Voxel::decode).toList();
             if(stored.isEmpty()) {p.sendMessage("No design stored in that slot.");return;}
         }
-        if(!replay && !names.contains(model)) {p.sendMessage("/print benchy | gear | vase | duck | panda | lighthouse | spool | custom");return;}
-        if(!tycoon.ready(p))return;
-        int bay=tycoon.bay(id);if(bay<0)bay=available();
-        if(bay<0) {p.sendMessage(tycoon.access(id)?"Shared bays full. Claim a private printer with /factory.":"All eight printers are busy. Explore with /print visit and try again shortly.");return;}
+        if(!replay && !names.contains(model)) {p.sendMessage("/print benchy | gear | vase | duck | panda | lighthouse | spool | cactus | camera | custom");return;}
+        if(personal && !tycoon.ready(p))return;
+        int bay=personal?tycoon.bay(id):available();
+        if(bay<0){p.sendMessage(personal?"Visit /factory to set up your printer.":"All eight printers are busy. Explore with /print visit or try again shortly.");return;}
         boolean custom=model.equals("custom");
         int price=replay||custom||model.equals("benchy")||OWNER.equals(id)?0:5;
         if(price>0 && !economy.has(p,price)) {p.sendMessage("You need 5 coins. Use /wheel or print a free Benchy.");return;}
@@ -403,34 +402,42 @@ final class PrintShop implements Listener {
     }
 
     private void open(Player p) {
-        boolean advanced=tycoon.access(p.getUniqueId());
-        int[] layout=advanced?slots:starter;
-        Inventory inv=Bukkit.createInventory(null,advanced?45:36,Component.text(advanced?"BambuMC • Choose a print":"BambuMC • Shared printers"));
+        Inventory inv=Bukkit.createInventory(null,36,Component.text("BambuMC • Choose a print"));
         Material[] icons={Material.OAK_BOAT,Material.COPPER_BLOCK,Material.FLOWER_POT,Material.YELLOW_DYE,
-                Material.CRAFTING_TABLE,Material.COMPASS,Material.SUNFLOWER,Material.GOLD_INGOT,Material.MAP,
-                Material.BLAST_FURNACE,Material.CHEST,Material.STRING,Material.EMERALD,
-                Material.NETHER_STAR,Material.AMETHYST_CLUSTER,Material.WRITABLE_BOOK,Material.BAMBOO,Material.LANTERN,Material.CYAN_WOOL,Material.CLOCK};
+                Material.CRAFTING_TABLE,Material.COMPASS,Material.SUNFLOWER,Material.GOLD_INGOT,Material.MAP,Material.BLAST_FURNACE};
         String[] labels={"Benchy • Free","Gear • 5 coins","Fluted vase • 5 coins","Duck • 5 coins",
-                "Custom design • Free","Visit the workshops","Hourly wheel","Wallet & speed","Visit print farm",
-                "Personal factory","Daily bundle","Filament supplies","Marketplace",
-                "Weekly contest","Explore the lab","All maker activities","Panda • 5 coins","Lighthouse • 5 coins","Rainbow spool • 5 coins","Daily challenges"};
-        if(!advanced){
-            labels[5]="Explore the map";
-            labels[7]=score(p.getUniqueId())+"/100 • Instant printing";
-            labels[8]="Visit the eight printers";
-        }
-        for(int i=0;i<layout.length;i++) {
-            if(layout[i]<0)continue;
+                "Custom design • Free","Visit the workshops","Hourly wheel","Wallet & speed","Visit print farm","Factory options"};
+        for(int i=0;i<slots.length;i++) {
             ItemStack item=new ItemStack(icons[i]);
             ItemMeta meta=item.getItemMeta();
             meta.displayName(Component.text(labels[i]));
-            if(i<5 || i>=16 && i<=18) meta.lore(List.of(Component.text("Finish to earn 10 points")));
-            if(!advanced && i==7)meta.lore(List.of(Component.text(tycoon.remaining(p.getUniqueId())),Component.text("Click for wallet and speed")));
+            if(i<5) meta.lore(List.of(Component.text("Finish to earn 10 points")));
+            if(i==0)meta.lore(List.of(Component.text("Finish to earn 10 points"),Component.text("Right-click for more models • /print models")));
+            if(i==9)meta.lore(List.of(Component.text(tycoon.access(p.getUniqueId())?"Optional • private printing and supplies":tycoon.remaining(p.getUniqueId()))));
             item.setItemMeta(meta);
-            inv.setItem(layout[i],item);
+            inv.setItem(slots[i],item);
         }
         p.openInventory(inv);
         menus.put(p.getUniqueId(),inv);
+    }
+    private void submenu(Player p,boolean personal,boolean factory) {
+        Inventory inv=Bukkit.createInventory(null,factory?27:personal?54:45,Component.text(factory?"Factory options":personal?"Private printer":"More models • shared printers"));
+        Material[] icons=factory?new Material[]{Material.BLAST_FURNACE,Material.CRAFTER,Material.COMPARATOR,Material.STRING,Material.EMERALD,Material.CHEST,Material.WRITABLE_BOOK,Material.ARROW}:
+            new Material[]{Material.OAK_BOAT,Material.COPPER_BLOCK,Material.FLOWER_POT,Material.YELLOW_DYE,Material.CRAFTING_TABLE,Material.BAMBOO,Material.LANTERN,Material.CYAN_WOOL,Material.CACTUS,Material.SPYGLASS,Material.ARROW};
+        String[] labels={"Claim or visit factory","Private printer","Factory status","Filament","Market","Daily supplies","Commands","Back to /print"};
+        for(int i=0;i<icons.length;i++){
+            ItemStack item=new ItemStack(icons[i]);
+            var meta=item.getItemMeta();
+            String label=factory?labels[i]:i==names.size()?"Back":names.get(i)+(i==0||i==4?" • Free":" • 5 coins");
+            meta.displayName(Component.text(label));
+            item.setItemMeta(meta);
+            inv.setItem(factory?options[i]:i==names.size()?31:10+i/5*9+i%5,item);
+        }
+        p.openInventory(inv);menus.put(p.getUniqueId(),inv);
+    }
+    void personal(Player p,String model){
+        if(model.isEmpty())submenu(p,true,false);
+        else begin(p,model,false,true);
     }
     private void status(Player p) {
         UUID id=p.getUniqueId();
@@ -487,6 +494,7 @@ final class PrintShop implements Listener {
                 switch(arg) {
                     case "" -> open(p);
                     case "visit" -> plugin.menu(p);
+                    case "models" -> submenu(p,false,false);
                     case "farm" -> p.teleport(new Location(world,256.5,224,158.5,180,0));
                     case "status" -> status(p);
                     case "decline" -> {
@@ -507,23 +515,37 @@ final class PrintShop implements Listener {
         Inventory inv=menus.get(p.getUniqueId());
         if(inv==null || inv!=e.getView().getTopInventory()) return;
         e.setCancelled(true);
-        int[] layout=inv.getSize()==36?starter:slots;
-        if(e.getRawSlot()<0)return;
-        for(int i=0;i<layout.length;i++) if(layout[i]==e.getRawSlot()) {
-            int choice=i;
-            Bukkit.getScheduler().runTask(plugin,()->{
-                if(!p.isOnline() || menus.get(p.getUniqueId())!=inv || busy(p)) return;
-                p.closeInventory();
-                if(choice==19)tycoon.command(p,"challenges",new String[0]);
-                else if(choice>=16)begin(p,names.get(choice-11),false);
-                else if(choice<5) begin(p,names.get(choice),false);
-                else if(choice==5) plugin.menu(p);
-                else if(choice==6) wheel(p);
-                else if(choice==7) status(p);
-                else if(choice==8) command(p,"print",new String[]{"farm"});
-                else tycoon.command(p,List.of("factory","daily","filament","market","contest","explore","maker").get(choice-9),new String[0]);
-            });
-        }
+        int slot=e.getRawSlot(),size=inv.getSize();
+        if(slot<0||slot>=size||inv.getItem(slot)==null)return;
+        boolean more=e.isRightClick();
+        Bukkit.getScheduler().runTask(plugin,()->{
+            if(!p.isOnline()||menus.get(p.getUniqueId())!=inv||busy(p))return;
+            p.closeInventory();
+            if(size==27){
+                for(int i=0;i<options.length;i++)if(slot==options[i]){
+                    if(i==7){open(p);return;}
+                    String[] parts=actions[i].split(" ");
+                    tycoon.command(p,parts[0],Arrays.copyOfRange(parts,1,parts.length));return;
+                }
+                return;
+            }
+            if(size!=36){
+                if(slot==31){if(size==54)submenu(p,false,true);else open(p);return;}
+                for(int i=0;i<names.size();i++)if(slot==10+i/5*9+i%5)begin(p,names.get(i),false,size==54);
+                return;
+            }
+            for(int i=0;i<slots.length;i++)if(slots[i]==slot){
+                if(i==0 && more)submenu(p,false,false);
+                else if(i<5)begin(p,names.get(i),false);
+                else if(i==5)plugin.menu(p);
+                else if(i==6)wheel(p);
+                else if(i==7)status(p);
+                else if(i==8)command(p,"print",new String[]{"farm"});
+                else if(tycoon.access(p.getUniqueId()))submenu(p,false,true);
+                else tycoon.progress(p);
+                return;
+            }
+        });
     }
     @EventHandler public void close(InventoryCloseEvent e) {menus.remove(e.getPlayer().getUniqueId(),e.getInventory());}
     @EventHandler public void drag(InventoryDragEvent e) {
