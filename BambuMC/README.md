@@ -1,8 +1,28 @@
 # BambuMC
 
+![Printer icon](dist/server-icon.png)
+
+[![P2S Combo](gallery/01-p2s-combo.jpg)](gallery/README.md)
+
+[Browse all 20 world-viewer screenshots](gallery/README.md)
+
 **Java 26.4 · Survival · 24 players**
 
-Spawn on the build plate beneath a brass nozzle. Look up for the four filament tubes, then follow a colour or open **/print**. The eight destinations form a cross 1,377 blocks wide. The workshops are protected. Run **/survival** to find a dry spot on the ground and build a home.
+Spawn on the build plate beneath a brass nozzle. Look up for the four filament tubes, then follow a colour or open **/print**. The 13 destinations span 1,377 blocks east to west and 1,715 north to south. The workshops are protected. Run **/survival** to find a dry spot on the ground and build a home.
+
+## P-series promenade
+
+Use **/print** to jump to the north showroom or follow the four coloured lines through the P2S fan chamber. Walk into the enclosures to inspect the different prints.
+
+| Destination | Coordinates X, Z | Details |
+| --- | --- | --- |
+| P1S Combo | −116, −782 | Original AMS, compact button panel, orange fluted vase |
+| P2S | 0, −789 | External cyan reel, colour screen, gear on the build plate |
+| P2S Combo | 116, −782 | AMS 2 Pro, rear buffer and four feed paths, stepped lime tower |
+| AMS gallery | 0, −931 | Side-by-side feeders with four spools each and illuminated inlets |
+| Confetti cannon | 0, −758 | Two-colour particle show with a chime |
+
+At the confetti cannon, press two floor buttons or run **/ams lime cyan**. Choose lime, cyan, magenta or yellow for each strand. Try cyan with magenta, or use the same colour twice for a single-colour spiral. The show has a four-second cooldown.
 
 ## First Print
 
@@ -25,7 +45,7 @@ Use Java 25 and Python 3.10+ with at least 5 GiB available to the host. The comp
 python3 bambu.py --accept-eula
 ```
 
-The launcher checks SHA-256 digests for Paper 26.4 build 65, the Mojang server, BambuMC 2.0, ViaVersion 5.13.0, ViaBackwards 5.13.0 and ViaRewind 4.2.1. The downloadable world starts at stage 131. A fresh GitHub checkout builds all 131 stages on first launch. The previous 63-stage world resumes with the workshop expansion. Players enter once the console prints **All workshops open**.
+The launcher checks SHA-256 digests for Paper 26.4 build 65, the Mojang server, BambuMC 3.0, ViaVersion 5.13.0, ViaBackwards 5.13.0 and ViaRewind 4.2.1. A fresh checkout builds all 165 stages on first launch. Earlier saves resume from stage 63 or 131. The launcher replaces the previous bundled spool icon and preserves custom icons. Players enter once the console prints **All workshops open**.
 
 For a public host, direct the server hostname to the host and allow inbound TCP 25565. Use the host console for administration. Run **stop** to save, then restart with `python3 bambu.py`. Player limits, view distance and simulation distance live in server.properties. The launcher manages the MOTD, online authentication, packet rate limit, remote management settings and Paper Anti-Xray. The plugin handles workshop protection, leaving survival buildable outside the elevated routes.
 
@@ -35,7 +55,7 @@ For a public host, direct the server hostname to the host and allow inbound TCP 
 - **/spawn** returns to the print bed. **/survival** chooses a random surface landing. Travel has a five-second cooldown.
 - **/rules** shows the community rules. **/report Player reason** records a report in the server log and alerts online staff with bambu.staff. Operators have this permission by default.
 - In the console, use **whitelist on** for maintenance and **whitelist off** to reopen. Use **ban Player reason**, **pardon Player** and **kick Player reason** for moderation.
-- Check generation with **data get storage bambu:state tile** and **scoreboard players get #map bambuBuilt**. Completion reads 131 and 2 respectively.
+- Check generation with **data get storage bambu:state tile** and **scoreboard players get #map bambuBuilt**. Completion reads 165 and 3 respectively.
 
 ## Backups and upgrades
 
@@ -45,4 +65,4 @@ To rebuild the plugin from source with JDK 25, run `python3 bambu.py --install`,
 
 ## References
 
-[Bambu Lab P3C](https://blog.bambulab.com/bambu-lab-p3c-brings-home-its-h3c-technology-at-half-the-price/) · [H3C](https://bambulab.com/en/h3c/specs) · [A2L](https://bambulab.com/en/a2l) · [P2S](https://bambulab.com/en/p2s) · [Paper administration](https://docs.papermc.io/paper/next-steps/) · [Anti-Xray](https://docs.papermc.io/paper/anti-xray/) · [Server properties](https://docs.papermc.io/paper/reference/server-properties/)
+[P1S Combo](https://us.store.bambulab.com/products/p1s) · [P2S Combo](https://us.store.bambulab.com/products/p2s) · [Bambu Lab P3C](https://blog.bambulab.com/bambu-lab-p3c-brings-home-its-h3c-technology-at-half-the-price/) · [H3C](https://bambulab.com/en/h3c/specs) · [A2L](https://bambulab.com/en/a2l) · [P2S](https://bambulab.com/en/p2s) · [Paper administration](https://docs.papermc.io/paper/next-steps/) · [Anti-Xray](https://docs.papermc.io/paper/anti-xray/) · [Server properties](https://docs.papermc.io/paper/reference/server-properties/)

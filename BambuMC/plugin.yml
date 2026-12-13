@@ -1,8 +1,10 @@
 name: BambuMC
-version: '2.0'
+version: '3.0'
 main: mc.bambu.BambuMC
 api-version: '26.4'
 commands:
+  ams:
+    description: Combine two filament colours at the confetti cannon
   print:
     description: Open the printer directory
     aliases: [printers, workshop]

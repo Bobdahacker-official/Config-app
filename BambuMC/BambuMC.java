@@ -24,12 +24,22 @@ public final class BambuMC extends JavaPlugin implements Listener {
         new Stop("P3C", Material.ORANGE_CONCRETE, 600, 44, "Stand on the orange dock light.",572,17,226),
         new Stop("H3C", Material.CYAN_CONCRETE, -600, 44, "Find the purple dock light.",-544,17,226),
         new Stop("A2L", Material.BAMBOO_PLANKS, 0, 567, "Climb the colour spiral to the lit finish.",10,614,244),
-        new Stop("P2S", Material.PRISMARINE, 0, -549, "Follow the ice to the fan.",0,-624,224),
+        new Stop("P2S fan", Material.PRISMARINE, 0, -549, "Follow the ice to the fan.",0,-624,224),
         new Stop("AMS reels",Material.ORANGE_WOOL,370,0,"Walk through the four reels.",0,0,0),
         new Stop("Cooling pools",Material.WATER_BUCKET,-370,0,"Follow the white causeway.",0,0,0),
         new Stop("Bamboo lookout",Material.BAMBOO,0,349,"Take the spiral stairs.",0,0,0),
-        new Stop("Layer canyon",Material.TERRACOTTA,0,-352,"Explore the terracotta ridges.",0,0,0)
+        new Stop("Layer canyon",Material.TERRACOTTA,0,-352,"Explore the terracotta ridges.",0,0,0),
+        new Stop("P1S Combo",Material.ORANGE_DYE,-116,-782,"Find the ribbed orange vase and original AMS.",0,0,0),
+        new Stop("P2S",Material.CYAN_DYE,0,-789,"Inspect the external reel and cyan gear.",0,0,0),
+        new Stop("P2S Combo",Material.LIME_DYE,116,-782,"Follow the AMS 2 Pro feed lines.",0,0,0),
+        new Stop("AMS gallery",Material.YELLOW_DYE,0,-931,"Compare both four-spool feeders.",0,0,0),
+        new Stop("Confetti cannon",Material.FIREWORK_STAR,0,-758,"Press two colour buttons or use /ams.",0,0,0)
     };
+    private static final List<Integer> slots=List.of(1,3,5,7,10,12,14,16,19,21,23,25,29);
+    private static final List<String> filaments=List.of("lime","cyan","magenta","yellow");
+    private static final int[] shades={0x84ee34,0x14ddff,0xff46bc,0xffdf26};
+    private final Map<UUID,Integer> selections=new HashMap<>();
+    private long nextShow;
     private final Map<UUID,Long> travel = new HashMap<>();
     private final Map<UUID,Long> reports = new HashMap<>();
     private final Set<UUID> pending = new HashSet<>();
@@ -45,7 +55,7 @@ public final class BambuMC extends JavaPlugin implements Listener {
         Bukkit.getScheduler().runTaskTimer(this, () -> {
             if (!ready) {
                 var objective = Bukkit.getScoreboardManager().getMainScoreboard().getObjective("bambuBuilt");
-                ready = objective != null && objective.getScore("#map").getScore()==2;
+                ready = objective != null && objective.getScore("#map").getScore()==3;
                 if (ready) getLogger().info("All workshops open");
             }
             if (ready) for (Player player : world.getPlayers()) checkCourse(player);
@@ -55,7 +65,8 @@ public final class BambuMC extends JavaPlugin implements Listener {
     private boolean inside(Location l) {
         if (!world.equals(l.getWorld()) || l.getY()<210) return false;
         int x=Math.abs(l.getBlockX()), z=Math.abs(l.getBlockZ());
-        return Math.max(x,z)<=690 && Math.min(x,z)<=92;
+        boolean promenade = x<=180 && l.getZ()>=-1032 && l.getZ()<=-673;
+        return promenade || (Math.max(x,z)<=690 && Math.min(x,z)<=92);
     }
 
     private void hub(Player player) {
@@ -95,7 +106,7 @@ public final class BambuMC extends JavaPlugin implements Listener {
     }
 
     private void menu(Player p) {
-        Inventory inv=Bukkit.createInventory(null,27,Component.text("BambuMC • Printer directory"));
+        Inventory inv=Bukkit.createInventory(null,36,Component.text("BambuMC • Printer directory"));
         for(int i=0;i<stops.length;i++) {
             Stop s=stops[i];
             ItemStack item=new ItemStack(s.icon);
@@ -104,14 +115,14 @@ public final class BambuMC extends JavaPlugin implements Listener {
             meta.displayName(Component.text(s.name+(done?" ✓":""),NamedTextColor.GREEN));
             meta.lore(List.of(Component.text(s.task),Component.text("X "+s.x+"   Z "+s.z,NamedTextColor.GRAY)));
             item.setItemMeta(meta);
-            inv.setItem(i<4?1+2*i:10+2*(i-4),item);
+            inv.setItem(slots.get(i),item);
         }
         ItemStack surface=new ItemStack(Material.GRASS_BLOCK);
         ItemMeta surfaceMeta=surface.getItemMeta();
         surfaceMeta.displayName(Component.text("Survival • random landing",NamedTextColor.GREEN));
         surfaceMeta.lore(List.of(Component.text("Build on the surface. Use /spawn to return.")));
         surface.setItemMeta(surfaceMeta);
-        inv.setItem(22,surface);
+        inv.setItem(33,surface);
         p.openInventory(inv);
         menus.put(p.getUniqueId(),inv);
     }
@@ -120,13 +131,13 @@ public final class BambuMC extends JavaPlugin implements Listener {
         if (!(e.getWhoClicked() instanceof Player p) || e.getView().getTopInventory()!=menus.get(p.getUniqueId())) return;
         e.setCancelled(true);
         int slot=e.getRawSlot();
-        if (!List.of(1,3,5,7,10,12,14,16,22).contains(slot)) return;
+        if (slot!=33 && !slots.contains(slot)) return;
         Bukkit.getScheduler().runTask(this,()->{
             if (!p.isOnline() || menus.get(p.getUniqueId())!=e.getView().getTopInventory()) return;
             p.closeInventory();
             if (!canTravel(p)) return;
-            if (slot==22) { surface(p,8); return; }
-            Stop s=stops[slot<9?(slot-1)/2:4+(slot-10)/2];
+            if (slot==33) { surface(p,8); return; }
+            Stop s=stops[slots.indexOf(slot)];
             p.teleportAsync(new Location(world,s.x+.5,224,s.z+.5,s.z==567?0:180,0));
             p.sendMessage("§a"+s.name+" §f"+s.task);
         });
@@ -139,6 +150,7 @@ public final class BambuMC extends JavaPlugin implements Listener {
         menus.remove(e.getPlayer().getUniqueId(),e.getInventory());
     }
     @EventHandler public void quit(PlayerQuitEvent e) {
+        selections.remove(e.getPlayer().getUniqueId());
         travel.remove(e.getPlayer().getUniqueId());
     }
 
@@ -179,9 +191,44 @@ public final class BambuMC extends JavaPlugin implements Listener {
         }));
     }
 
+    private void confetti(Player p,int first,int second) {
+        Location center = new Location(world,0.5,233,-771.5);
+        if (p.getWorld()!=world || p.getLocation().distanceSquared(center)>32*32) {
+            p.sendMessage("Use /print and choose the confetti cannon first.");
+            return;
+        }
+        long now=System.currentTimeMillis();
+        if (nextShow>now) {
+            p.sendMessage("Wait for this colour show to finish.");
+            return;
+        }
+        nextShow=now+4000;
+        p.sendMessage("§aAMS §f"+filaments.get(first)+" + "+filaments.get(second));
+        world.playSound(center,Sound.BLOCK_NOTE_BLOCK_CHIME,2,1.4f);
+        for(int tick=0;tick<36;tick++) {
+            int frame=tick;
+            Bukkit.getScheduler().runTaskLater(this,()->{
+                for(int side=0;side<2;side++) {
+                    var dust=new Particle.DustOptions(Color.fromRGB(shades[side==0?first:second]),1.8f);
+                    double angle=frame*.42+side*Math.PI;
+                    double radius=2+frame*.29;
+                    Location point=center.clone().add(radius*Math.cos(angle),13*Math.sin(frame*Math.PI/36),radius*Math.sin(angle));
+                    world.spawnParticle(Particle.DUST,point,20,1,1,1,0,dust);
+                    world.spawnParticle(Particle.END_ROD,point,2,.5,.5,.5,.03);
+                }
+            },tick);
+        }
+    }
+
     @Override public boolean onCommand(CommandSender sender,Command cmd,String label,String[] args) {
         if (!(sender instanceof Player p)) return true;
         switch(cmd.getName()) {
+            case "ams" -> {
+                int one=args.length==2?filaments.indexOf(args[0].toLowerCase(Locale.ROOT)):-1;
+                int two=args.length==2?filaments.indexOf(args[1].toLowerCase(Locale.ROOT)):-1;
+                if (one<0 || two<0) p.sendMessage("Use /ams lime cyan • Colours: lime, cyan, magenta, yellow");
+                else confetti(p,one,two);
+            }
             case "spawn" -> { if(canTravel(p)) hub(p); }
             case "survival" -> { if(canTravel(p)) surface(p,8); }
             case "print" -> menu(p);
@@ -212,6 +259,19 @@ public final class BambuMC extends JavaPlugin implements Listener {
     @EventHandler public void interact(PlayerInteractEvent e) {
         Block block=e.getClickedBlock();
         if (block==null || !inside(block.getLocation())) return;
+        if (block.getType()==Material.STONE_BUTTON && block.getY()==225 && block.getZ()==-764
+                && e.getAction()==Action.RIGHT_CLICK_BLOCK && e.getHand()==EquipmentSlot.HAND) {
+            e.setCancelled(true);
+            int index=List.of(-7,-2,3,8).indexOf(block.getX());
+            if (index<0) return;
+            Player p=e.getPlayer();
+            Integer first=selections.remove(p.getUniqueId());
+            if (first==null) {
+                selections.put(p.getUniqueId(),index);
+                p.sendMessage("Selected "+filaments.get(index)+". Press a second colour.");
+            } else confetti(p,first,index);
+            return;
+        }
         switch(block.getType()) {
             case CRAFTING_TABLE, STONECUTTER, SMITHING_TABLE, LOOM, CARTOGRAPHY_TABLE,
                  GRINDSTONE, ENDER_CHEST -> { }

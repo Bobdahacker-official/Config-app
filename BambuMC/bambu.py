@@ -7,6 +7,7 @@ import math
 import os
 import sys
 import workshop
+import showroom
 import runtime
 import re
 import urllib.request
@@ -41,7 +42,11 @@ def download(path, url, digest):
 
 
 def install():
-    if not Path("server-icon.png").exists():
+    if (
+        not Path("server-icon.png").exists()
+        or hashlib.sha256(Path("server-icon.png").read_bytes()).hexdigest()
+        == "811a2e9fd7fc8ee05c6d7f509fad59683f43d57f759de755b1ac3c7b8cc36d94"
+    ):
         Path("server-icon.png").write_bytes(Path("dist/server-icon.png").read_bytes())
     download(
         Path("paper.jar"),
@@ -85,7 +90,7 @@ max-players=24
 def configure():
     settings = properties.read_text().splitlines()
     required = {
-        "motd": "§a§lBambuMC  §f•  Survival\\n§7P3C  /  H3C  /  A2L  /  P2S   §a/print",
+        "motd": "§a§lBambuMC  §8┃  §fSurvival  §7•  §b26.4\\n§a■ §b■ §d■ §e■  §fAMS 2 Pro  §8/  §fP1S + P2S Combo  §a/print",
         "online-mode": "true",
         "enable-rcon": "false",
         "enable-query": "false",
@@ -334,6 +339,10 @@ assert len(stages) == 63
 tiles = {}
 workshop.build(box, dot, disk)
 stages.extend(tiles.items())
+assert len(stages) == 131
+tiles = {}
+showroom.build(box, dot, disk)
+stages.extend(tiles.items())
 # Resume the current tile after a restart. Release tickets after each build.
 write(
     "load",
@@ -370,7 +379,7 @@ for i, ((a, b), commands) in enumerate(stages):
         finish += [
             "setworldspawn 0 224 -20",
             "scoreboard objectives add bambuBuilt dummy",
-            "scoreboard players set #map bambuBuilt 2",
+            "scoreboard players set #map bambuBuilt 3",
             "say BambuMC ready",
         ]
     write(f"build{i}", commands + finish)
